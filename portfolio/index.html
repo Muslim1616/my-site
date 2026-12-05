@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="dark">
+<html lang="ru" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -27,7 +27,7 @@
         <a href="contacts.html">Контакты</a>
       </nav>
       <div class="header-actions">
-        <a class="btn btn-accent header-cta" href="https://t.me/manager_qx" target="_blank" rel="noopener">Обсудить проект</a>
+        <a class="btn btn-accent header-cta" href="https://t.me/manager_qx" target="_blank" rel="noopener">Обсудить проект <span class="arr">→</span></a>
         <button class="theme-toggle" id="themeToggle" aria-label="Переключить тему" title="Светлая / тёмная тема">☾</button>
       </div>
     </div>
@@ -35,42 +35,51 @@
 
   <main>
     <section class="section hero">
+      <svg class="hero-waves" viewBox="0 0 600 600" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="300" cy="300" r="285" stroke="#f0561e" stroke-opacity="0.12" stroke-width="1.5"/>
+        <path d="M310 95 C 430 80, 520 160, 540 270 C 560 385, 475 490, 355 505" stroke="#f0561e" stroke-opacity="0.22" stroke-width="1.5"/>
+        <path d="M330 135 C 435 122, 512 190, 526 280 C 540 372, 468 452, 372 465" stroke="#f0561e" stroke-opacity="0.35" stroke-width="1.5"/>
+        <path d="M350 175 C 440 168, 500 225, 508 292 C 516 362, 455 425, 385 432" stroke="#f0561e" stroke-opacity="0.55" stroke-width="1.5"/>
+      </svg>
       <div class="container hero-grid">
         <div>
           <div class="hero-badge"><span class="dot"></span>Открыт для новых проектов</div>
           <span class="kicker">Веб-разработка · ИИ · Дизайн</span>
-          <h1>Цифровые решения для <em>бизнеса</em> и частных задач</h1>
+          <h1>Цифровые решения для бизнеса и частных задач</h1>
           <p class="hero-sub">Меня зовут Муслим. Я специализируюсь на практическом применении искусственного интеллекта: разрабатываю Telegram-ботов, сайты, оформляю бренды и монтирую видео. Полный цикл — от постановки задачи до готового результата.</p>
           <div class="hero-actions">
-            <a class="btn btn-accent" href="https://t.me/manager_qx" target="_blank" rel="noopener">Обсудить проект</a>
-            <a class="btn btn-ghost" href="services.html">Услуги и цены</a>
+            <a class="btn btn-accent" href="https://t.me/manager_qx" target="_blank" rel="noopener">Обсудить проект <span class="arr">→</span></a>
+            <a class="btn btn-play" href="portfolio.html"><span class="play">▶</span>Смотреть работы</a>
           </div>
-          <div class="hero-facts">
-            <div class="fact">
-              <div class="fact-num" data-count="6">6</div>
-              <div class="fact-label">направлений работ</div>
+        </div>
+        <div class="hero-visual">
+          <img src="assets/hero-laptop.jpg" alt="Ноутбук с сайтом-портфолио Муслима">
+        </div>
+      </div>
+      <div class="container">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-icon">🏆</span>
+            <div>
+              <div class="stat-num" data-count="100" data-suffix="+">100+</div>
+              <div class="stat-label">Работающих проектов</div>
             </div>
-            <div class="fact">
-              <div class="fact-num" data-count="100" data-suffix="%">100%</div>
-              <div class="fact-label">онлайн — работаю удалённо</div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-icon">⭐</span>
+            <div>
+              <div class="stat-num">5.0</div>
+              <div class="stat-label">Рейтинг клиентов</div>
             </div>
-            <div class="fact">
-              <div class="fact-num">~1 ч</div>
-              <div class="fact-label">среднее время ответа</div>
+          </div>
+          <div class="stat-card">
+            <span class="stat-icon">🕐</span>
+            <div>
+              <div class="stat-num">24/7</div>
+              <div class="stat-label">Поддержка клиентов</div>
             </div>
           </div>
         </div>
-        <aside class="hero-panel">
-          <div class="hero-panel-title">Краткая информация</div>
-          <dl>
-            <div class="spec"><dt>Имя</dt><dd>Муслим</dd></div>
-            <div class="spec"><dt>Специализация</dt><dd>ИИ-специалист</dd></div>
-            <div class="spec"><dt>Формат работы</dt><dd>Удалённо, под ключ</dd></div>
-            <div class="spec"><dt>Связь</dt><dd>Telegram</dd></div>
-            <div class="spec"><dt>Оценка проекта</dt><dd>Бесплатно</dd></div>
-            <div class="spec"><dt>Правки</dt><dd>Входят в стоимость</dd></div>
-          </dl>
-        </aside>
       </div>
     </section>
 
