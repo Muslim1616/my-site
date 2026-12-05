@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Fitness Coach</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="loading" class="screen">
+    <div class="logo-big">💪</div>
+    <div class="loading-bar"><div></div></div>
+  </div>
+
+  <div id="onboarding" class="screen" hidden>
+    <div class="ob-head">
+      <div class="logo-big">💪</div>
+      <h1>Fitness Coach</h1>
+      <p>Настроим твой план за 30 секунд</p>
+    </div>
+    <div class="ob-step" data-step="0">
+      <h2>Ты кто?</h2>
+      <div class="seg" id="obSex">
+        <button data-v="male" class="active">Мужчина</button>
+        <button data-v="female">Женщина</button>
+      </div>
+      <h2>Возраст</h2>
+      <input type="number" id="obAge" value="20" inputmode="numeric">
+      <h2>Рост (см)</h2>
+      <input type="number" id="obHeight" value="175" inputmode="numeric">
+      <h2>Вес (кг)</h2>
+      <input type="number" id="obWeight" value="70" inputmode="decimal" step="0.1">
+    </div>
+    <div class="ob-step" hidden data-step="1">
+      <h2>Твоя цель</h2>
+      <div class="goal-grid">
+        <button data-v="lose">🔥 <b>Похудеть</b><span>дефицит калорий</span></button>
+        <button data-v="keep" class="active">⚖️ <b>Держать форму</b><span>баланс</span></button>
+        <button data-v="gain">💪 <b>Набрать массу</b><span>профицит</span></button>
+      </div>
+      <h2>Активность</h2>
+      <div class="act-list" id="obActivity">
+        <button data-v="1.2">Сидячий — почти без спорта</button>
+        <button data-v="1.375" class="active">Лёгкий — 1–3 тренировки в неделю</button>
+        <button data-v="1.55">Средний — 3–5 тренировок</button>
+        <button data-v="1.725">Высокий — почти каждый день</button>
+      </div>
+    </div>
+    <div class="ob-nav">
+      <button id="obBack" class="btn ghost" hidden>Назад</button>
+      <button id="obNext" class="btn primary">Далее</button>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+    <header class="topbar">
+      <div>
+        <div class="hello">Твой прогресс</div>
+        <div class="date" id="todayDate"></div>
+      </div>
+      <div class="streak" id="streakBadge">🔥 0</div>
+    </header>
+
+    <main id="pages">
+      <section class="page" id="page-home">
+        <div class="hero-card">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 120 120" class="ring">
+              <circle class="ring-bg" cx="60" cy="60" r="52"/>
+              <circle class="ring-fg" id="ringKcal" cx="60" cy="60" r="52"/>
+            </svg>
+            <div class="ring-center">
+              <b id="kcalNow">0</b>
+              <span>из <span id="kcalGoal">0</span> ккал</span>
+            </div>
+          </div>
+          <div class="macros">
+            <div class="macro"><span class="dot p"></span><b id="protNow">0</b>/<span id="protGoal">0</span> Б</div>
+            <div class="macro"><span class="dot f"></span><b id="fatNow">0</b>/<span id="fatGoal">0</span> Ж</div>
+            <div class="macro"><span class="dot c"></span><b id="carbNow">0</b>/<span id="carbGoal">0</span> У</div>
+          </div>
+        </div>
+
+        <div class="card row-between" id="waterCard">
+          <div>
+            <div class="card-title">💧 Вода</div>
+            <div class="big-num"><span id="waterNow">0</span> <small>из <span id="waterGoal">0</span> мл</small></div>
+          </div>
+          <div class="water-btns">
+            <button class="btn small" data-water="250">+250</button>
+            <button class="btn small" data-water="500">+500</button>
+          </div>
+        </div>
+        <div class="water-track"><div id="waterFill"></div></div>
+
+        <div class="grid2">
+          <div class="card tile" data-go="workout">
+            <div class="tile-icon">🏋️</div>
+            <b>Тренировка</b>
+            <span>начать сейчас</span>
+          </div>
+          <div class="card tile" data-go="food">
+            <div class="tile-icon">🍽</div>
+            <b>Приём пищи</b>
+            <span>добавить еду</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Сегодня съедено</div>
+          <div id="mealList" class="meal-list"><div class="empty">Пока ничего. Добавь первый приём пищи!</div></div>
+        </div>
+      </section>
+
+      <section class="page" id="page-workout" hidden>
+        <div id="workoutList"></div>
+        <div id="workoutPlayer" hidden></div>
+      </section>
+
+      <section class="page" id="page-food" hidden>
+        <div class="card">
+          <div class="card-title">🤖 ИИ посчитает за тебя</div>
+          <p class="hint">Опиши еду словами или пришли фото — нейросеть определит калории и БЖУ.</p>
+          <div class="ai-row">
+            <input type="text" id="aiDesc" placeholder="например: тарелка плова с курицей">
+            <button class="btn primary" id="aiAdd">Добавить</button>
+          </div>
+          <label class="btn ghost photo-btn">📷 По фото еды
+            <input type="file" id="aiPhoto" accept="image/*" hidden>
+          </label>
+        </div>
+        <div class="card">
+          <div class="card-title">⚡ Быстрое добавление</div>
+          <div id="quickFoods" class="chips"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">✍️ Вручную</div>
+          <div class="manual-grid">
+            <input type="text" id="mName" placeholder="Название">
+            <input type="number" id="mKcal" placeholder="ккал" inputmode="numeric">
+            <input type="number" id="mProt" placeholder="Б, г" inputmode="decimal">
+            <input type="number" id="mFat" placeholder="Ж, г" inputmode="decimal">
+            <input type="number" id="mCarb" placeholder="У, г" inputmode="decimal">
+          </div>
+          <button class="btn primary wide" id="mAdd">Добавить приём пищи</button>
+        </div>
+      </section>
+
+      <section class="page" id="page-coach" hidden>
+        <div class="chat" id="chat">
+          <div class="msg model">Привет! Я твой ИИ-тренер 🏋️<br>Спроси что угодно: как тренироваться, что есть, как восстановиться. Я вижу твой профиль и дневную статистику.</div>
+        </div>
+        <div class="chat-input">
+          <input type="text" id="chatText" placeholder="Спроси тренера…">
+          <button class="btn primary" id="chatSend">➤</button>
+        </div>
+      </section>
+
+      <section class="page" id="page-progress" hidden>
+        <div class="card">
+          <div class="card-title">📈 Вес</div>
+          <div class="weight-row">
+            <input type="number" id="wInput" placeholder="Вес, кг" step="0.1" inputmode="decimal">
+            <button class="btn primary" id="wAdd">Записать</button>
+          </div>
+          <svg id="weightChart" viewBox="0 0 320 140" preserveAspectRatio="none"></svg>
+          <div class="weight-stats" id="weightStats"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">📊 Тренировки за 2 недели</div>
+          <div id="calHeat" class="heat"></div>
+          <div class="hint" id="streakInfo"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">⚙️ Профиль</div>
+          <div class="hint" id="profileSummary"></div>
+          <button class="btn ghost wide" id="btnReprofile">Изменить данные</button>
+        </div>
+      </section>
+    </main>
+
+    <nav class="tabbar">
+      <button class="tab active" data-tab="home">🏠<span>Дом</span></button>
+      <button class="tab" data-tab="workout">🏋️<span>Треня</span></button>
+      <button class="tab" data-tab="food">🍽<span>Еда</span></button>
+      <button class="tab" data-tab="coach">🤖<span>Тренер</span></button>
+      <button class="tab" data-tab="progress">📈<span>Прогресс</span></button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
