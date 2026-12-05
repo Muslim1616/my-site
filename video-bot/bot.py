@@ -56,6 +56,7 @@ VF_VERTICAL = (
     "[fg]scale=1080:-2[fg];"
     "[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]"
 )
+VF_FILL = "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,format=yuv420p[v]"
 VF_WEBCAM = (
     "[0:v]split=3[bg][cam][game];"
     "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[bg];"
@@ -64,10 +65,16 @@ VF_WEBCAM = (
     "[bg][gamec]overlay=(W-w)/2:(H-h)/2[base];"
     "[base][camc]overlay=(W-w)/2:60,format=yuv420p[v]"
 )
-FILTERS = {"normal": VF_NORMAL, "vertical": VF_VERTICAL, "webcam": VF_WEBCAM}
+FILTERS = {
+    "normal": VF_NORMAL,
+    "vertical": VF_VERTICAL,
+    "fill": VF_FILL,
+    "webcam": VF_WEBCAM,
+}
 
 MODE_LABELS = {
-    "vertical": "📱 9:16",
+    "vertical": "📱 9:16 с фоном",
+    "fill": "📱 9:16 на весь экран",
     "webcam": "🎥 вебка сверху",
     "normal": "▶️ как есть",
 }
@@ -87,10 +94,7 @@ def menu_kb() -> InlineKeyboardMarkup:
 def action_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("📱 9:16 · первые 30 сек", callback_data="quick:v:first")],
-            [InlineKeyboardButton("📱 9:16 · середина видео", callback_data="quick:v:mid")],
-            [InlineKeyboardButton("🎥 Вебка сверху · первые 30 сек", callback_data="quick:w:first")],
-            [InlineKeyboardButton("🎥 Вебка сверху · середина", callback_data="quick:w:mid")],
+            [InlineKeyboardButton("⚡ Сделать клип · 30 сек", callback_data="quick:auto")],
             [InlineKeyboardButton("✂️ Нарезать кусками по 30 сек", callback_data="chunks")],
             [InlineKeyboardButton("✍️ Указать время самому", callback_data="custom")],
         ]
@@ -99,8 +103,9 @@ def action_kb() -> InlineKeyboardMarkup:
 
 format_kb = InlineKeyboardMarkup(
     [
-        [InlineKeyboardButton("📱 Вертикальный (9:16)", callback_data="fmode:vertical")],
-        [InlineKeyboardButton("🎥 Вебка сверху", callback_data="fmode:webcam")],
+        [InlineKeyboardButton("📱 9:16 с фоном (игры, стримы)", callback_data="fmode:vertical")],
+        [InlineKeyboardButton("📱 9:16 на весь экран (видео с телефона)", callback_data="fmode:fill")],
+        [InlineKeyboardButton("🎥 Вебка сверху (записи стримов)", callback_data="fmode:webcam")],
         [InlineKeyboardButton("▶️ Как есть", callback_data="fmode:normal")],
     ]
 )
@@ -191,7 +196,7 @@ def fmt_time(seconds: int) -> str:
     return f"{h:d}:{m:02d}:{s:02d}" if h else f"{m:d}:{s:02d}"
 
 
-def probe_duration(path: str) -> float:
+def probe_media(path: str) -> tuple[float, int, int]:
     proc = subprocess.run(
         [ffmpeg_bin(), "-i", path], capture_output=True, text=True, timeout=60
     )
@@ -199,7 +204,11 @@ def probe_duration(path: str) -> float:
     if not match:
         raise ValueError("no duration")
     h, m, s = match.groups()
-    return int(h) * 3600 + int(m) * 60 + float(s)
+    duration = int(h) * 3600 + int(m) * 60 + float(s)
+    dims = re.search(r"Video:.*?, (\d{2,5})x(\d{2,5})[ ,]", proc.stderr)
+    width = int(dims.group(1)) if dims else 0
+    height = int(dims.group(2)) if dims else 0
+    return duration, width, height
 
 
 def cut_video(src: str, dst: str, start: int, end: int, mode: str = "normal") -> None:
@@ -266,12 +275,13 @@ async def help_screen(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     await query.edit_message_text(
         "❓ <b>Как пользоваться</b>\n\n"
         "1. Пришли видео — бот покажет кнопки\n"
-        "2. Нажми одну кнопку — например «📱 9:16 · первые 30 сек» — и получишь готовый клип\n"
+        "2. Жми «⚡ Сделать клип» — бот сам определит видео и сделает вертикальный клип на 30 сек\n"
         "3. Хочешь свой отрезок — «✍️ Указать время самому» и напиши два числа\n\n"
-        "<b>Форматы:</b>\n"
-        "📱 9:16 — вертикально, размытый фон (TikTok/Shorts)\n"
-        "🎥 Вебка сверху — маленькое окно вебки над видео (для записей стримов)\n"
-        "▶️ Как есть — просто нарезка без изменений\n\n"
+        "<b>Форматы (при «Указать время самому»):</b>\n"
+        "📱 С фоном — для игр и стримов: видео по центру, размытый фон\n"
+        "📱 На весь экран — для видео с телефона: кадр заполняет экран\n"
+        "🎥 Вебка сверху — только для записей стримов с вебкой вверху\n"
+        "▶️ Как есть — просто нарезка\n\n"
         "<b>По ссылке:</b> <code>/clip https://… 1:10 1:30</code>\n\n"
         f"Лимит: {FREE_CLIP_SECONDS} сек (премиум — {PREMIUM_CLIP_SECONDS} сек). "
         "Нарезайте только контент, на который у вас есть права.",
@@ -329,11 +339,13 @@ async def process_clip(update: Update, context: ContextTypes.DEFAULT_TYPE, mode:
         src = tmp / "input.mp4"
         tg_file = await context.bot.get_file(context.user_data["media_file_id"])
         await tg_file.download_to_drive(str(src))
-        duration = await asyncio.to_thread(probe_duration, str(src))
+        duration, width, height = await asyncio.to_thread(probe_media, str(src))
         end = min(end, int(duration)) if duration else end
         if start >= end:
             await msg.reply_text("Отрезок за пределами длины видео.")
             return
+        if mode == "auto":
+            mode = "fill" if height > width else "vertical"
         dst = tmp / "clip.mp4"
         await asyncio.to_thread(cut_video, str(src), str(dst), start, end, mode)
         size = dst.stat().st_size
@@ -371,11 +383,9 @@ async def process_clip(update: Update, context: ContextTypes.DEFAULT_TYPE, mode:
 async def pick_quick(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     await query.answer()
-    _, m, moment = query.data.split(":")
-    mode = "vertical" if m == "v" else "webcam"
-    start, end = quick_range(context, moment)
-    await query.edit_message_text(f"Делаю клип… ⏳ ({MODE_LABELS[mode]})")
-    await process_clip(update, context, mode, start, end)
+    start, end = quick_range(context, "first")
+    await query.edit_message_text("Делаю клип… ⏳")
+    await process_clip(update, context, "auto", start, end)
     return ConversationHandler.END
 
 
@@ -464,7 +474,7 @@ async def process_chunks(update: Update, context: ContextTypes.DEFAULT_TYPE, mod
         src = tmp / "input.mp4"
         tg_file = await context.bot.get_file(context.user_data["media_file_id"])
         await tg_file.download_to_drive(str(src))
-        duration = await asyncio.to_thread(probe_duration, str(src))
+        duration, _, _ = await asyncio.to_thread(probe_media, str(src))
         total = min(int(duration), limit) if duration else limit
         chunk = QUICK_SECONDS
         count = 0
@@ -710,7 +720,7 @@ def main() -> None:
         )],
         states={
             WAIT_ACTION: [
-                CallbackQueryHandler(pick_quick, pattern=r"^quick:(v|w):(first|mid)$"),
+                CallbackQueryHandler(pick_quick, pattern=r"^quick:auto$"),
                 CallbackQueryHandler(pick_chunks, pattern=r"^chunks$"),
                 CallbackQueryHandler(pick_custom, pattern=r"^custom$"),
             ],
