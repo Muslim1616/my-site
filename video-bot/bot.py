@@ -1,4 +1,5 @@
 import os
+import json
 import re
 import shutil
 import logging
@@ -95,6 +96,7 @@ def action_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
             [InlineKeyboardButton("⚡ Сделать клип · 30 сек", callback_data="quick:auto")],
+            [InlineKeyboardButton("🎯 Лучший момент · 30 сек", callback_data="quick:best")],
             [InlineKeyboardButton("✂️ Нарезать кусками по 30 сек", callback_data="chunks")],
             [InlineKeyboardButton("✍️ Указать время самому", callback_data="custom")],
         ]
@@ -211,6 +213,110 @@ def probe_media(path: str) -> tuple[float, int, int]:
     return duration, width, height
 
 
+def find_loud_moment(src: str) -> tuple[int, int]:
+    try:
+        duration, _, _ = probe_media(src)
+    except Exception:
+        duration = 0
+    length = 30
+    if duration and duration <= length:
+        return 0, int(duration)
+    proc = subprocess.run(
+        [ffmpeg_bin(), "-i", src, "-af",
+         "astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level",
+         "-f", "null", "-"],
+        capture_output=True, text=True, timeout=300,
+    )
+    per_second: dict[int, float] = {}
+    t = None
+    for line in proc.stderr.splitlines():
+        match_t = re.search(r"pts_time:(\d+\.?\d*)", line)
+        if match_t:
+            t = float(match_t.group(1))
+            continue
+        if "RMS_level" in line and t is not None:
+            try:
+                val = float(line.rsplit("=", 1)[1])
+            except ValueError:
+                continue
+            sec = int(t)
+            if sec not in per_second or val > per_second[sec]:
+                per_second[sec] = val
+    if not per_second:
+        return 0, length
+    max_sec = max(per_second)
+    if max_sec + 1 <= length:
+        return 0, length
+    best_start, best_sum = 0, None
+    for s in range(0, max_sec - length + 2):
+        window = sum(per_second.get(s + i, -99.0) for i in range(length))
+        if best_sum is None or window > best_sum:
+            best_sum, best_start = window, s
+    end = best_start + length
+    if duration:
+        end = min(end, int(duration))
+    return best_start, max(end, best_start + 1)
+
+
+async def gemini_best_moment(src: str, duration: float):
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key or not duration or duration < 5:
+        return None
+    import base64
+    import httpx
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        n = 8
+        content_parts = []
+        for i in range(n):
+            ts = int(duration * (i + 0.5) / n)
+            fp = tmp / f"f{i}.jpg"
+            subprocess.run(
+                [ffmpeg_bin(), "-y", "-ss", str(ts), "-i", src,
+                 "-frames:v", "1", "-vf", "scale=360:-2", str(fp)],
+                capture_output=True, timeout=60,
+            )
+            if not fp.exists():
+                continue
+            content_parts.append({"text": f"Кадр на {ts} сек:"})
+            content_parts.append({
+                "inline_data": {
+                    "mime_type": "image/jpeg",
+                    "data": base64.b64encode(fp.read_bytes()).decode(),
+                }
+            })
+        if len(content_parts) < 6:
+            return None
+        content_parts.append({
+            "text": "Ты клипмейкер. По этим кадрам из видео выбери самый интересный "
+                    "отрезок длиной около 30 секунд для короткого вертикального видео. "
+                    "Ответь строго JSON без пояснений: {\"start\": секунда, \"end\": секунда}"
+        })
+        async with httpx.AsyncClient(timeout=60) as client:
+            r = await client.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={key}",
+                json={"contents": [{"parts": content_parts}]},
+            )
+            r.raise_for_status()
+            text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+        match = re.search(r"\{.*\}", text, re.S)
+        if not match:
+            return None
+        data = json.loads(match.group(0))
+        start = max(0, int(data["start"]))
+        end = int(data["end"])
+        if duration:
+            end = min(end, int(duration))
+        if end - start > PREMIUM_CLIP_SECONDS or end <= start:
+            return None
+        return start, end
+    except Exception:
+        logger.exception("gemini best moment failed")
+        return None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def cut_video(src: str, dst: str, start: int, end: int, mode: str = "normal") -> None:
     subprocess.run(
         [
@@ -275,8 +381,10 @@ async def help_screen(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     await query.edit_message_text(
         "❓ <b>Как пользоваться</b>\n\n"
         "1. Пришли видео — бот покажет кнопки\n"
-        "2. Жми «⚡ Сделать клип» — бот сам определит видео и сделает вертикальный клип на 30 сек\n"
-        "3. Хочешь свой отрезок — «✍️ Указать время самому» и напиши два числа\n\n"
+        "2. Жми «⚡ Сделать клип» — вертикальный клип на 30 сек\n"
+        "3. Или «🎯 Лучший момент» — бот сам найдёт самый интересный отрезок по звуку и ИИ\n"
+        "4. Хочешь свой отрезок — «✍️ Указать время самому»\n\n"
+        "<b>По ссылке:</b> реклама YouTube вырезается автоматически\n\n"
         "<b>Форматы (при «Указать время самому»):</b>\n"
         "📱 С фоном — для игр и стримов: видео по центру, размытый фон\n"
         "📱 На весь экран — для видео с телефона: кадр заполняет экран\n"
@@ -387,6 +495,67 @@ async def pick_quick(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     await query.edit_message_text("Делаю клип… ⏳")
     await process_clip(update, context, "auto", start, end)
     return ConversationHandler.END
+
+
+async def pick_best(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    await query.answer()
+    await query.edit_message_text("Ищу лучший момент… 🤖 Это займёт минуту")
+    await process_best(update, context)
+    return ConversationHandler.END
+
+
+async def process_best(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    msg = update.effective_message
+    await context.bot.send_chat_action(update.effective_chat.id, ChatAction.UPLOAD_VIDEO)
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        src = tmp / "input.mp4"
+        tg_file = await context.bot.get_file(context.user_data["media_file_id"])
+        await tg_file.download_to_drive(str(src))
+        duration, width, height = await asyncio.to_thread(probe_media, str(src))
+        rng = await gemini_best_moment(str(src), duration)
+        source_note = "🤖 ИИ выбрал момент"
+        if rng is None:
+            rng = await asyncio.to_thread(find_loud_moment, str(src))
+            source_note = "🔊 Момент найден по громкости"
+        start, end = rng
+        end = min(end, int(duration)) if duration else end
+        if start >= end:
+            await msg.reply_text("Не смог найти момент в этом видео.")
+            return
+        mode = "fill" if height > width else "vertical"
+        dst = tmp / "clip.mp4"
+        await asyncio.to_thread(cut_video, str(src), str(dst), start, end, mode)
+        if dst.stat().st_size > MAX_OUTPUT_BYTES:
+            await msg.reply_text(
+                "Клип получился больше 45 МБ. Попробуй ещё раз.",
+                reply_markup=menu_kb(),
+            )
+            return
+        with open(dst, "rb") as f:
+            await msg.reply_video(
+                video=f,
+                caption=f"🎯 {source_note}: {fmt_time(start)}–{fmt_time(end)} ({end - start} сек)",
+                reply_markup=menu_kb(),
+            )
+        if ADMIN_CHAT_ID:
+            try:
+                u = update.effective_user
+                await context.bot.send_message(
+                    ADMIN_CHAT_ID,
+                    f"🎯 @{u.username or u.id} — лучший момент {end - start} сек",
+                )
+            except Exception:
+                pass
+    except Exception:
+        logger.exception("best moment failed")
+        await msg.reply_text(
+            "Не получилось обработать видео 😔 Попробуй другой файл.",
+            reply_markup=menu_kb(),
+        )
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 async def pick_custom(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -583,7 +752,8 @@ async def clip_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     await context.bot.send_chat_action(update.effective_chat.id, ChatAction.UPLOAD_VIDEO)
     mode_note = {"vertical": " (9:16)", "webcam": " (вебка сверху)"}.get(mode, "")
     await update.effective_message.reply_text(
-        f"Скачиваю фрагмент, это может занять пару минут…{mode_note}"
+        f"Скачиваю фрагмент, это может занять пару минут…{mode_note}\n"
+        "🚫 Реклама и встройки YouTube вырезаются автоматически"
     )
     tmp = Path(tempfile.mkdtemp())
     try:
@@ -595,6 +765,7 @@ async def clip_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             "-f", "bv*[height<=720]+ba/b[height<=720]/b",
             "--download-sections", section,
             "--force-keyframes-at-cuts",
+            "--sponsorblock-remove", "sponsor,selfpromo,interaction",
             "-o", str(dst),
             "--no-playlist",
             "--socket-timeout", "20",
@@ -721,6 +892,7 @@ def main() -> None:
         states={
             WAIT_ACTION: [
                 CallbackQueryHandler(pick_quick, pattern=r"^quick:auto$"),
+                CallbackQueryHandler(pick_best, pattern=r"^quick:best$"),
                 CallbackQueryHandler(pick_chunks, pattern=r"^chunks$"),
                 CallbackQueryHandler(pick_custom, pattern=r"^custom$"),
             ],
