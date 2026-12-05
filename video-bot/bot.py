@@ -292,9 +292,9 @@ async def gemini_best_moment(src: str, duration: float):
                     "отрезок длиной около 30 секунд для короткого вертикального видео. "
                     "Ответь строго JSON без пояснений: {\"start\": секунда, \"end\": секунда}"
         })
-        async with httpx.AsyncClient(timeout=60) as client:
+        async with httpx.AsyncClient(timeout=90) as client:
             r = await client.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={key}",
+                f"https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key={key}",
                 json={"contents": [{"parts": content_parts}]},
             )
             r.raise_for_status()
