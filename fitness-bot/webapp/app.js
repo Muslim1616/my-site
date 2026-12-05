@@ -1,14 +1,22 @@
-/* Fitness Coach — мини-приложение */
+/* Fitness Coach — мини-приложение v2 */
 (function () {
   "use strict";
 
   var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-  if (tg) { tg.expand(); tg.setBackgroundColor && tg.setBackgroundColor("#0d1017"); }
+  if (tg) { tg.expand(); tg.setBackgroundColor && tg.setBackgroundColor("#0a0d14"); }
 
   var initData = tg ? tg.initData : "";
   var $ = function (id) { return document.getElementById(id); };
   var state = null;
   var chatHistory = [];
+
+  var VIEW_TITLES = {
+    home: "Главная",
+    workout: "Тренировки",
+    food: "Питание",
+    coach: "ИИ-тренер",
+    progress: "Прогресс"
+  };
 
   function haptic(ok) {
     if (tg && tg.HapticFeedback) {
@@ -40,6 +48,12 @@
         if (!r.ok) throw new Error(j.error || "Ошибка сервера");
         return j;
       });
+    });
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
 
@@ -136,20 +150,14 @@
 
     var list = $("mealList");
     if (!td.meals.length) {
-      list.innerHTML = '<div class="empty">Пока ничего. Добавь первый приём пищи!</div>';
+      list.innerHTML = '<div class="empty">Пока ничего. Нажми, чтобы добавить!</div>';
     } else {
-      list.innerHTML = td.meals.map(function (m) {
+      list.innerHTML = td.meals.slice(-4).map(function (m) {
         return '<div class="meal-item"><span>' + esc(m.name) + '</span><span class="kcal">' +
           Math.round(m.kcal) + ' ккал</span></div>';
       }).join("");
     }
     $("streakBadge").textContent = "🔥 " + (state.streak || 0);
-  }
-
-  function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
   }
 
   function renderWorkouts() {
@@ -163,7 +171,7 @@
         '</div>';
     }).join("");
     box.querySelectorAll("[data-wo]").forEach(function (el) {
-      el.addEventListener("click", function () { openWorkout(WORKOUTS[+el.dataset.wo]); });
+      el.addEventListener("click", function () { haptic(true); openWorkout(WORKOUTS[+el.dataset.wo]); });
     });
   }
 
@@ -258,10 +266,13 @@
         return x.toFixed(1) + "," + y.toFixed(1);
       });
       svg.innerHTML =
-        '<polyline points="' + pts.join(" ") + '" fill="none" stroke="#00d2a0" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<defs><linearGradient id="gradLine" x1="0" y1="0" x2="1" y2="0">' +
+        '<stop offset="0%" stop-color="#7c5cff"/><stop offset="100%" stop-color="#00d2a0"/>' +
+        '</linearGradient></defs>' +
+        '<polyline points="' + pts.join(" ") + '" fill="none" stroke="url(#gradLine)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
         pts.map(function (p) {
           var xy = p.split(",");
-          return '<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="3.5" fill="#6c5ce7"/>';
+          return '<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="3.5" fill="#7c5cff"/>';
         }).join("");
       var diff = (vals[vals.length - 1] - vals[0]).toFixed(1);
       $("weightStats").innerHTML =
@@ -310,30 +321,44 @@
     });
   }
 
-  /* ---------- Вкладки ---------- */
+  /* ---------- Навигация ---------- */
 
-  function switchTab(name) {
-    document.querySelectorAll(".page").forEach(function (p) { p.hidden = true; });
-    $("page-" + name).hidden = false;
+  function showView(name) {
+    document.querySelectorAll(".view").forEach(function (p) { p.hidden = true; p.classList.remove("active"); });
+    var v = $("view-" + name);
+    v.hidden = false;
+    v.classList.add("active");
     document.querySelectorAll(".tab").forEach(function (t) {
       t.classList.toggle("active", t.dataset.tab === name);
     });
+    $("viewTitle").textContent = VIEW_TITLES[name] || "Fitness Coach";
     if (name === "progress") renderProgress();
     if (name === "workout" && $("workoutPlayer").hidden) renderWorkouts();
     window.scrollTo(0, 0);
   }
 
   document.querySelectorAll(".tab").forEach(function (t) {
-    t.addEventListener("click", function () { haptic(true); switchTab(t.dataset.tab); });
+    t.addEventListener("click", function () { haptic(true); showView(t.dataset.tab); });
   });
   document.querySelectorAll("[data-go]").forEach(function (t) {
-    t.addEventListener("click", function () { haptic(true); switchTab(t.dataset.go); });
+    t.addEventListener("click", function () { haptic(true); showView(t.dataset.go); });
   });
 
-  /* ---------- Онбординг ---------- */
+  /* ---------- Онбординг (4 шага) ---------- */
 
   var obStep = 0;
+  var OB_STEPS = 4;
   var ob = { sex: "male", goal: "keep", activity: 1.375 };
+
+  function obShow(step) {
+    document.querySelectorAll(".ob-step").forEach(function (s) {
+      s.hidden = +s.dataset.step !== step;
+    });
+    $("obBack").hidden = step === 0;
+    $("obProg").style.width = ((step + 1) / OB_STEPS * 100) + "%";
+    $("obCount").textContent = (step + 1) + " / " + OB_STEPS;
+    $("obNext").textContent = step === OB_STEPS - 1 ? "🚀 Погнали!" : "Далее";
+  }
 
   function segSelect(id, key, cast) {
     var box = $(id);
@@ -358,53 +383,47 @@
   });
 
   $("obNext").addEventListener("click", function () {
-    if (obStep === 0) {
+    if (obStep === 1) {
       var age = parseInt($("obAge").value, 10);
       var h = parseFloat($("obHeight").value);
       var w = parseFloat($("obWeight").value);
       if (!age || !h || !w) { toast("Заполни возраст, рост и вес"); return; }
       ob.age = age; ob.height = h; ob.weight = w;
-      obStep = 1;
-      document.querySelector('[data-step="0"]').hidden = true;
-      document.querySelector('[data-step="1"]').hidden = false;
-      $("obBack").hidden = false;
-      $("obNext").textContent = "🚀 Погнали!";
-    } else {
-      $("obNext").disabled = true;
-      $("obNext").textContent = "Считаю план…";
+      obStep = 2;
+      obShow(2);
+    } else if (obStep === OB_STEPS - 1) {
+      var btn = $("obNext");
+      btn.disabled = true;
+      btn.textContent = "Считаю план…";
       api("/profile", ob)
         .then(function (r) {
           state = r;
           chatHistory = [];
           showApp();
-          $("obNext").disabled = false;
-          $("obNext").textContent = "Далее";
+          btn.disabled = false;
           obStep = 0;
+          obShow(0);
         })
         .catch(function (e) {
           toast(e.message);
-          $("obNext").disabled = false;
-          $("obNext").textContent = "🚀 Погнали!";
+          btn.disabled = false;
+          btn.textContent = "🚀 Погнали!";
         });
+    } else {
+      obStep++;
+      obShow(obStep);
     }
   });
 
   $("obBack").addEventListener("click", function () {
-    obStep = 0;
-    document.querySelector('[data-step="1"]').hidden = true;
-    document.querySelector('[data-step="0"]').hidden = false;
-    $("obBack").hidden = true;
-    $("obNext").textContent = "Далее";
+    if (obStep > 0) { obStep--; obShow(obStep); }
   });
 
   $("btnReprofile").addEventListener("click", function () {
     $("app").hidden = true;
     $("onboarding").hidden = false;
     obStep = 0;
-    document.querySelector('[data-step="1"]').hidden = true;
-    document.querySelector('[data-step="0"]').hidden = false;
-    $("obBack").hidden = true;
-    $("obNext").textContent = "Далее";
+    obShow(0);
     if (state && state.profile) {
       $("obAge").value = state.profile.age;
       $("obHeight").value = state.profile.height;
@@ -480,20 +499,20 @@
 
   /* ---------- Тренер ---------- */
 
-  function chatSend() {
+  function chatSend(text) {
     var input = $("chatText");
-    var text = input.value.trim();
-    if (!text) return;
-    input.value = "";
+    var msg = (text || input.value).trim();
+    if (!msg) return;
+    if (!text) input.value = "";
     var chat = $("chat");
-    chat.insertAdjacentHTML("beforeend", '<div class="msg user">' + esc(text) + "</div>");
+    chat.insertAdjacentHTML("beforeend", '<div class="msg user">' + esc(msg) + "</div>");
     chat.insertAdjacentHTML("beforeend", '<div class="msg model typing">Печатает…</div>');
     chat.scrollTop = chat.scrollHeight;
-    api("/coach", { message: text, history: chatHistory })
+    api("/coach", { message: msg, history: chatHistory })
       .then(function (r) {
         chat.querySelector(".typing").remove();
         chat.insertAdjacentHTML("beforeend", '<div class="msg model">' + esc(r.answer) + "</div>");
-        chatHistory.push({ role: "user", content: text });
+        chatHistory.push({ role: "user", content: msg });
         chatHistory.push({ role: "model", content: r.answer });
         chatHistory = chatHistory.slice(-10);
         chat.scrollTop = chat.scrollHeight;
@@ -502,11 +521,15 @@
         var tp = chat.querySelector(".typing");
         if (tp) tp.remove();
         chat.insertAdjacentHTML("beforeend", '<div class="msg model">' + esc(e.message) + "</div>");
+        chat.scrollTop = chat.scrollHeight;
       });
   }
-  $("chatSend").addEventListener("click", chatSend);
+  $("chatSend").addEventListener("click", function () { chatSend(); });
   $("chatText").addEventListener("keydown", function (e) {
     if (e.key === "Enter") chatSend();
+  });
+  document.querySelectorAll(".chat-suggests [data-q]").forEach(function (b) {
+    b.addEventListener("click", function () { haptic(true); chatSend(b.dataset.q); });
   });
 
   /* ---------- Прогресс ---------- */
@@ -540,11 +563,13 @@
     renderWorkouts();
     renderQuickFoods();
     renderProgress();
+    showView("home");
   }
 
   function showOnboarding() {
     $("loading").hidden = true;
     $("onboarding").hidden = false;
+    obShow(0);
   }
 
   api("/state", {})

@@ -393,7 +393,7 @@ async def handle_meal(request: web.Request) -> web.Response:
 async def handle_meal_ai(request: web.Request) -> web.Response:
     user_id = auth(request)
     if not GEMINI_API_KEY:
-        return json_error(503, "ИИ не подключён на сервере")
+        return json_error(503, "ИИ не подключён — добавь ключ GEMINI_API_KEY в Render (Environment Variables)")
     body = await request.json()
     desc = str(body.get("desc", ""))[:300]
     if not desc.strip():
@@ -403,7 +403,7 @@ async def handle_meal_ai(request: web.Request) -> web.Response:
         meal = parse_meal_json(raw)
     except Exception:
         logger.exception("meal_ai failed")
-        return json_error(502, "ИИ недоступен")
+        return json_error(502, "Ошибка ИИ — попробуй ещё раз")
     if not meal:
         return json_error(422, "Не смог оценить блюдо, опиши по-другому")
     with db() as conn:
@@ -419,7 +419,7 @@ async def handle_meal_ai(request: web.Request) -> web.Response:
 async def handle_meal_photo(request: web.Request) -> web.Response:
     user_id = auth(request)
     if not GEMINI_API_KEY:
-        return json_error(503, "ИИ не подключён на сервере")
+        return json_error(503, "ИИ не подключён — добавь ключ GEMINI_API_KEY в Render (Environment Variables)")
     reader = await request.multipart()
     image_bytes = None
     while True:
@@ -436,7 +436,7 @@ async def handle_meal_photo(request: web.Request) -> web.Response:
         meal = parse_meal_json(raw)
     except Exception:
         logger.exception("meal_photo failed")
-        return json_error(502, "ИИ недоступен")
+        return json_error(502, "Ошибка ИИ — попробуй ещё раз")
     if not meal:
         return json_error(422, "Не нашёл еду на фото")
     with db() as conn:
@@ -518,7 +518,7 @@ async def handle_weight(request: web.Request) -> web.Response:
 async def handle_coach(request: web.Request) -> web.Response:
     user_id = auth(request)
     if not GEMINI_API_KEY:
-        return json_error(503, "ИИ не подключён на сервере")
+        return json_error(503, "ИИ не подключён — добавь ключ GEMINI_API_KEY в Render (Environment Variables)")
     body = await request.json()
     message = str(body.get("message", ""))[:1000]
     history = body.get("history", [])[-10:]
@@ -562,7 +562,7 @@ async def handle_coach(request: web.Request) -> web.Response:
         answer = data["candidates"][0]["content"]["parts"][0]["text"].strip()
     except Exception:
         logger.exception("coach failed")
-        return json_error(502, "ИИ недоступен")
+        return json_error(502, "Ошибка ИИ — попробуй ещё раз")
     return web.json_response({"answer": answer})
 
 

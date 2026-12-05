@@ -8,67 +8,92 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div id="loading" class="screen">
-    <div class="logo-big">💪</div>
+  <div id="loading" class="screen center-screen">
+    <div class="logo-big pulse">💪</div>
     <div class="loading-bar"><div></div></div>
   </div>
 
   <div id="onboarding" class="screen" hidden>
-    <div class="ob-head">
-      <div class="logo-big">💪</div>
-      <h1>Fitness Coach</h1>
-      <p>Настроим твой план за 30 секунд</p>
+    <div class="ob-top">
+      <div class="ob-progress"><div id="obProg"></div></div>
+      <div class="ob-count" id="obCount">1 / 4</div>
     </div>
+
     <div class="ob-step" data-step="0">
-      <h2>Ты кто?</h2>
-      <div class="seg" id="obSex">
-        <button data-v="male" class="active">Мужчина</button>
-        <button data-v="female">Женщина</button>
+      <h1 class="ob-title">Привет! 👋</h1>
+      <p class="ob-sub">Давай настроим твой личный план. Ты кто?</p>
+      <div class="seg big" id="obSex">
+        <button data-v="male" class="active">👨 Мужчина</button>
+        <button data-v="female">👩 Женщина</button>
       </div>
-      <h2>Возраст</h2>
-      <input type="number" id="obAge" value="20" inputmode="numeric">
-      <h2>Рост (см)</h2>
-      <input type="number" id="obHeight" value="175" inputmode="numeric">
-      <h2>Вес (кг)</h2>
-      <input type="number" id="obWeight" value="70" inputmode="decimal" step="0.1">
     </div>
-    <div class="ob-step" hidden data-step="1">
-      <h2>Твоя цель</h2>
+
+    <div class="ob-step" data-step="1" hidden>
+      <h1 class="ob-title">Твои данные</h1>
+      <p class="ob-sub">Нужны, чтобы точно посчитать нормы</p>
+      <label class="field">
+        <span>Возраст</span>
+        <input type="number" id="obAge" value="20" inputmode="numeric">
+      </label>
+      <label class="field">
+        <span>Рост, см</span>
+        <input type="number" id="obHeight" value="175" inputmode="numeric">
+      </label>
+      <label class="field">
+        <span>Вес, кг</span>
+        <input type="number" id="obWeight" value="70" inputmode="decimal" step="0.1">
+      </label>
+    </div>
+
+    <div class="ob-step" data-step="2" hidden>
+      <h1 class="ob-title">Твоя цель</h1>
+      <p class="ob-sub">От этого зависит твой план калорий</p>
       <div class="goal-grid">
         <button data-v="lose">🔥 <b>Похудеть</b><span>дефицит калорий</span></button>
         <button data-v="keep" class="active">⚖️ <b>Держать форму</b><span>баланс</span></button>
         <button data-v="gain">💪 <b>Набрать массу</b><span>профицит</span></button>
       </div>
-      <h2>Активность</h2>
+    </div>
+
+    <div class="ob-step" data-step="3" hidden>
+      <h1 class="ob-title">Активность</h1>
+      <p class="ob-sub">Как часто тренируешься?</p>
       <div class="act-list" id="obActivity">
-        <button data-v="1.2">Сидячий — почти без спорта</button>
-        <button data-v="1.375" class="active">Лёгкий — 1–3 тренировки в неделю</button>
-        <button data-v="1.55">Средний — 3–5 тренировок</button>
-        <button data-v="1.725">Высокий — почти каждый день</button>
+        <button data-v="1.2">🪑 Сидячий <span>почти без спорта</span></button>
+        <button data-v="1.375" class="active">🚶 Лёгкий <span>1–3 тренировки в неделю</span></button>
+        <button data-v="1.55">🏃 Средний <span>3–5 тренировок</span></button>
+        <button data-v="1.725">⚡ Высокий <span>почти каждый день</span></button>
       </div>
     </div>
+
     <div class="ob-nav">
       <button id="obBack" class="btn ghost" hidden>Назад</button>
-      <button id="obNext" class="btn primary">Далее</button>
+      <button id="obNext" class="btn primary grow">Далее</button>
     </div>
   </div>
 
   <div id="app" hidden>
     <header class="topbar">
       <div>
-        <div class="hello">Твой прогресс</div>
+        <div class="view-title" id="viewTitle">Главная</div>
         <div class="date" id="todayDate"></div>
       </div>
       <div class="streak" id="streakBadge">🔥 0</div>
     </header>
 
-    <main id="pages">
-      <section class="page" id="page-home">
+    <main id="views">
+      <section class="view active" id="view-home">
         <div class="hero-card">
           <div class="ring-wrap">
             <svg viewBox="0 0 120 120" class="ring">
+              <defs>
+                <linearGradient id="gradRing" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#7c5cff"/>
+                  <stop offset="100%" stop-color="#00d2a0"/>
+                </linearGradient>
+              </defs>
               <circle class="ring-bg" cx="60" cy="60" r="52"/>
-              <circle class="ring-fg" id="ringKcal" cx="60" cy="60" r="52"/>
+              <circle class="ring-fg" id="ringKcal" cx="60" cy="60" r="52" stroke="url(#gradRing)"/>
             </svg>
             <div class="ring-center">
               <b id="kcalNow">0</b>
@@ -76,66 +101,80 @@
             </div>
           </div>
           <div class="macros">
-            <div class="macro"><span class="dot p"></span><b id="protNow">0</b>/<span id="protGoal">0</span> Б</div>
-            <div class="macro"><span class="dot f"></span><b id="fatNow">0</b>/<span id="fatGoal">0</span> Ж</div>
-            <div class="macro"><span class="dot c"></span><b id="carbNow">0</b>/<span id="carbGoal">0</span> У</div>
+            <div class="macro"><span class="dot p"></span><b id="protNow">0</b><small>/<span id="protGoal">0</span> белки</small></div>
+            <div class="macro"><span class="dot f"></span><b id="fatNow">0</b><small>/<span id="fatGoal">0</span> жиры</small></div>
+            <div class="macro"><span class="dot c"></span><b id="carbNow">0</b><small>/<span id="carbGoal">0</span> углев.</small></div>
           </div>
         </div>
 
-        <div class="card row-between" id="waterCard">
-          <div>
+        <div class="card water-card">
+          <div class="water-head">
             <div class="card-title">💧 Вода</div>
             <div class="big-num"><span id="waterNow">0</span> <small>из <span id="waterGoal">0</span> мл</small></div>
           </div>
+          <div class="water-track"><div id="waterFill"></div></div>
           <div class="water-btns">
-            <button class="btn small" data-water="250">+250</button>
-            <button class="btn small" data-water="500">+500</button>
+            <button class="btn small" data-water="250">+250 мл</button>
+            <button class="btn small" data-water="500">+500 мл</button>
+            <button class="btn small" data-water="1000">+1 л</button>
           </div>
         </div>
-        <div class="water-track"><div id="waterFill"></div></div>
 
-        <div class="grid2">
-          <div class="card tile" data-go="workout">
+        <h2 class="section-title">Функции</h2>
+        <div class="tiles">
+          <div class="tile" data-go="workout">
             <div class="tile-icon">🏋️</div>
-            <b>Тренировка</b>
-            <span>начать сейчас</span>
+            <b>Тренировки</b>
+            <span>6 готовых программ</span>
           </div>
-          <div class="card tile" data-go="food">
-            <div class="tile-icon">🍽</div>
-            <b>Приём пищи</b>
+          <div class="tile" data-go="food">
+            <div class="tile-icon">🍽️</div>
+            <b>Питание</b>
             <span>добавить еду</span>
           </div>
+          <div class="tile" data-go="coach">
+            <div class="tile-icon">🤖</div>
+            <b>ИИ-тренер</b>
+            <span>спроси что угодно</span>
+          </div>
+          <div class="tile" data-go="progress">
+            <div class="tile-icon">📈</div>
+            <b>Прогресс</b>
+            <span>вес и статистика</span>
+          </div>
         </div>
 
-        <div class="card">
-          <div class="card-title">📋 Сегодня съедено</div>
-          <div id="mealList" class="meal-list"><div class="empty">Пока ничего. Добавь первый приём пищи!</div></div>
+        <div class="card tap-card" data-go="food">
+          <div class="card-title">🍽️ Съедено сегодня</div>
+          <div id="mealList" class="meal-list"></div>
+          <div class="see-all">Добавить еду →</div>
         </div>
       </section>
 
-      <section class="page" id="page-workout" hidden>
+      <section class="view" id="view-workout" hidden>
         <div id="workoutList"></div>
         <div id="workoutPlayer" hidden></div>
       </section>
 
-      <section class="page" id="page-food" hidden>
-        <div class="card">
-          <div class="card-title">🤖 ИИ посчитает за тебя</div>
-          <p class="hint">Опиши еду словами или пришли фото — нейросеть определит калории и БЖУ.</p>
+      <section class="view" id="view-food" hidden>
+        <div class="card feature-card">
+          <div class="feature-icon">✨</div>
+          <div class="card-title">ИИ посчитает за тебя</div>
+          <p class="hint">Опиши еду словами или пришли фото — нейросеть определит калории и БЖУ</p>
           <div class="ai-row">
             <input type="text" id="aiDesc" placeholder="например: тарелка плова с курицей">
             <button class="btn primary" id="aiAdd">Добавить</button>
           </div>
-          <label class="btn ghost photo-btn">📷 По фото еды
+          <label class="btn ghost photo-btn">📷 Посчитать по фото еды
             <input type="file" id="aiPhoto" accept="image/*" hidden>
           </label>
         </div>
+
+        <h2 class="section-title">Быстрое добавление</h2>
+        <div id="quickFoods" class="chips"></div>
+
+        <h2 class="section-title">Вручную</h2>
         <div class="card">
-          <div class="card-title">⚡ Быстрое добавление</div>
-          <div id="quickFoods" class="chips"></div>
-        </div>
-        <div class="card">
-          <div class="card-title">✍️ Вручную</div>
           <div class="manual-grid">
             <input type="text" id="mName" placeholder="Название">
             <input type="number" id="mKcal" placeholder="ккал" inputmode="numeric">
@@ -147,19 +186,24 @@
         </div>
       </section>
 
-      <section class="page" id="page-coach" hidden>
+      <section class="view" id="view-coach" hidden>
         <div class="chat" id="chat">
           <div class="msg model">Привет! Я твой ИИ-тренер 🏋️<br>Спроси что угодно: как тренироваться, что есть, как восстановиться. Я вижу твой профиль и дневную статистику.</div>
         </div>
+        <div class="chat-suggests">
+          <button class="chip" data-q="Составь мне план тренировок на неделю">План на неделю</button>
+          <button class="chip" data-q="Что мне съесть сегодня, чтобы набрать белок?">Что съесть?</button>
+          <button class="chip" data-q="Как быстро накачать пресс?">Как накачать пресс?</button>
+        </div>
         <div class="chat-input">
           <input type="text" id="chatText" placeholder="Спроси тренера…">
-          <button class="btn primary" id="chatSend">➤</button>
+          <button class="btn primary round" id="chatSend">➤</button>
         </div>
       </section>
 
-      <section class="page" id="page-progress" hidden>
+      <section class="view" id="view-progress" hidden>
         <div class="card">
-          <div class="card-title">📈 Вес</div>
+          <div class="card-title">⚖️ Вес</div>
           <div class="weight-row">
             <input type="number" id="wInput" placeholder="Вес, кг" step="0.1" inputmode="decimal">
             <button class="btn primary" id="wAdd">Записать</button>
@@ -181,11 +225,11 @@
     </main>
 
     <nav class="tabbar">
-      <button class="tab active" data-tab="home">🏠<span>Дом</span></button>
-      <button class="tab" data-tab="workout">🏋️<span>Треня</span></button>
-      <button class="tab" data-tab="food">🍽<span>Еда</span></button>
-      <button class="tab" data-tab="coach">🤖<span>Тренер</span></button>
-      <button class="tab" data-tab="progress">📈<span>Прогресс</span></button>
+      <button class="tab active" data-tab="home"><span class="tab-ic">🏠</span><span>Дом</span></button>
+      <button class="tab" data-tab="workout"><span class="tab-ic">🏋️</span><span>Треня</span></button>
+      <button class="tab" data-tab="food"><span class="tab-ic">🍽️</span><span>Еда</span></button>
+      <button class="tab" data-tab="coach"><span class="tab-ic">🤖</span><span>Тренер</span></button>
+      <button class="tab" data-tab="progress"><span class="tab-ic">📈</span><span>Прогресс</span></button>
     </nav>
   </div>
 
