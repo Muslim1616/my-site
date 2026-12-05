@@ -74,6 +74,32 @@ premium_kb = InlineKeyboardMarkup(
 )
 
 AWAIT_RANGE = 0
+AWAIT_MODE = 1
+
+VF_NORMAL = "[0:v]scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[v]"
+VF_VERTICAL = (
+    "[0:v]split=2[bg][fg];"
+    "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[bg];"
+    "[fg]scale=1080:-2[fg];"
+    "[bg][fg]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]"
+)
+VF_WEBCAM = (
+    "[0:v]split=3[bg][top][bot];"
+    "[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[bg];"
+    "[top]crop=iw:ih/4:0:0,scale=1080:-2[topc];"
+    "[bot]crop=iw:ih*3/4:0:ih/4,scale=1080:-2[botc];"
+    "[topc][botc]vstack=inputs=2[stack];"
+    "[bg][stack]overlay=(W-w)/2:(H-h)/2,format=yuv420p[v]"
+)
+FILTERS = {"normal": VF_NORMAL, "vertical": VF_VERTICAL, "webcam": VF_WEBCAM}
+
+mode_kb = InlineKeyboardMarkup(
+    [
+        [InlineKeyboardButton("▶️ Обычное (как есть)", callback_data="mode:normal")],
+        [InlineKeyboardButton("📱 Вертикальное 9:16", callback_data="mode:vertical")],
+        [InlineKeyboardButton("🎥 Вебка сверху + экран снизу", callback_data="mode:webcam")],
+    ]
+)
 
 
 def db() -> sqlite3.Connection:
@@ -170,11 +196,14 @@ def probe_duration(path: str) -> float:
     return int(h) * 3600 + int(m) * 60 + float(s)
 
 
-def cut_video(src: str, dst: str, start: int, end: int) -> None:
+def cut_video(src: str, dst: str, start: int, end: int, mode: str = "normal") -> None:
     subprocess.run(
         [
             ffmpeg_bin(), "-y", "-ss", str(start), "-to", str(end),
-            "-i", src, "-c:v", "libx264", "-preset", "veryfast",
+            "-i", src,
+            "-filter_complex", FILTERS[mode],
+            "-map", "[v]", "-map", "0:a?",
+            "-c:v", "libx264", "-preset", "veryfast",
             "-c:a", "aac", "-movflags", "+faststart", dst,
         ],
         capture_output=True, timeout=600, check=True,
@@ -207,7 +236,11 @@ async def help_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         "   <code>00:30 00:50</code> или <code>0:30-0:50</code>\n"
         "3. Получите готовый клип\n\n"
         "<b>Ссылки на видео/стримы:</b>\n"
-        "<code>/clip https://… 1:10 1:30</code>\n\n"
+        "<code>/clip https://… 1:10 1:30</code>\n"
+        "<code>/clip https://… 1:10 1:30 9:16</code> — вертикальный клип\n"
+        "<code>/clip https://… 1:10 1:30 вебка</code> — вебка сверху, экран снизу\n\n"
+        "<b>Монтаж:</b> после отправки видео и отрезка выбери формат:\n"
+        "обычный, 9:16 с размытым фоном или вебка сверху.\n\n"
         f"Лимит: {FREE_CLIP_SECONDS} сек (премиум — {PREMIUM_CLIP_SECONDS} сек). "
         "Нарезайте только тот контент, на который у вас есть права.",
         parse_mode=ParseMode.HTML,
@@ -238,7 +271,7 @@ async def do_cut_from_upload(update: Update, context: ContextTypes.DEFAULT_TYPE)
     limit = clip_limit(user)
     try:
         start, end = parse_range(update.message.text)
-    except ValueError as e:
+    except ValueError:
         await update.message.reply_text(
             f"Не понял отрезок. Формат: <code>00:30 00:50</code>",
             parse_mode=ParseMode.HTML,
@@ -250,8 +283,20 @@ async def do_cut_from_upload(update: Update, context: ContextTypes.DEFAULT_TYPE)
             reply_markup=main_kb,
         )
         return ConversationHandler.END
+    context.user_data["start"] = start
+    context.user_data["end"] = end
+    await update.message.reply_text(
+        "Какой формат клипа сделать?", reply_markup=mode_kb
+    )
+    return AWAIT_MODE
 
-    await context.bot.send_chat_action(update.effective_chat.id, ChatAction.UPLOAD_VIDEO)
+
+async def process_cut(update: Update, context: ContextTypes.DEFAULT_TYPE, mode: str) -> None:
+    chat = update.effective_chat
+    msg = update.effective_message
+    start = context.user_data["start"]
+    end = context.user_data["end"]
+    await context.bot.send_chat_action(chat.id, ChatAction.UPLOAD_VIDEO)
     tmp = Path(tempfile.mkdtemp())
     try:
         src = tmp / "input.mp4"
@@ -260,19 +305,19 @@ async def do_cut_from_upload(update: Update, context: ContextTypes.DEFAULT_TYPE)
         duration = await asyncio.to_thread(probe_duration, str(src))
         end = min(end, int(duration)) if duration else end
         if start >= end:
-            await update.message.reply_text("Отрезок за пределами длины видео.")
-            return ConversationHandler.END
+            await msg.reply_text("Отрезок за пределами длины видео.")
+            return
         dst = tmp / "clip.mp4"
-        await asyncio.to_thread(cut_video, str(src), str(dst), start, end)
+        await asyncio.to_thread(cut_video, str(src), str(dst), start, end, mode)
         size = dst.stat().st_size
         if size > MAX_OUTPUT_BYTES:
-            await update.message.reply_text(
+            await msg.reply_text(
                 "Клип получился больше 45 МБ. Сократите отрезок.",
                 reply_markup=main_kb,
             )
-            return ConversationHandler.END
+            return
         with open(dst, "rb") as f:
-            await update.message.reply_video(
+            await msg.reply_video(
                 video=f,
                 caption=f"Клип {fmt_time(start)}–{fmt_time(end)} ({end - start} сек)",
                 reply_markup=main_kb,
@@ -282,18 +327,27 @@ async def do_cut_from_upload(update: Update, context: ContextTypes.DEFAULT_TYPE)
                 u = update.effective_user
                 await context.bot.send_message(
                     ADMIN_CHAT_ID,
-                    f"🎬 Нарезка: @{u.username or u.id} — {end - start} сек",
+                    f"🎬 Нарезка: @{u.username or u.id} — {end - start} сек ({mode})",
                 )
             except Exception:
                 pass
     except Exception:
         logger.exception("cut failed")
-        await update.message.reply_text(
+        await msg.reply_text(
             "Не удалось обработать видео. Проверьте формат (лучше всего MP4).",
             reply_markup=main_kb,
         )
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+async def pick_mode(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    await query.answer()
+    mode = query.data.split(":", 1)[1]
+    if mode not in FILTERS:
+        return ConversationHandler.END
+    await process_cut(update, context, mode)
     return ConversationHandler.END
 
 
@@ -312,6 +366,12 @@ async def clip_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         )
         return
     url, start_s, end_s = args[0], args[1], args[2]
+    mode = "normal"
+    extra = " ".join(args[3:]).lower()
+    if "9:16" in extra or "вертик" in extra or "vert" in extra:
+        mode = "vertical"
+    elif "вебк" in extra or "web" in extra or "cam" in extra:
+        mode = "webcam"
     if not url.startswith(("http://", "https://")):
         await update.effective_message.reply_text("Нужна ссылка http(s)://…")
         return
@@ -329,7 +389,10 @@ async def clip_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         return
 
     await context.bot.send_chat_action(update.effective_chat.id, ChatAction.UPLOAD_VIDEO)
-    await update.effective_message.reply_text("Скачиваю фрагмент, это может занять пару минут…")
+    mode_note = {"vertical": " (9:16)", "webcam": " (вебка сверху)"}.get(mode, "")
+    await update.effective_message.reply_text(
+        f"Скачиваю фрагмент, это может занять пару минут…{mode_note}"
+    )
     tmp = Path(tempfile.mkdtemp())
     try:
         dst = tmp / "clip.mp4"
@@ -364,6 +427,12 @@ async def clip_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             )
             return
         size = dst.stat().st_size
+        if mode != "normal":
+            await asyncio.to_thread(
+                cut_video, str(dst), str(tmp / "fmt.mp4"), 0, 10 ** 9, mode
+            )
+            tmp.joinpath("fmt.mp4").replace(dst)
+            size = dst.stat().st_size
         if size > MAX_OUTPUT_BYTES:
             await update.effective_message.reply_text(
                 "Клип больше 45 МБ — сократите отрезок.", reply_markup=main_kb
@@ -456,7 +525,10 @@ def main() -> None:
             filters.VIDEO | filters.VIDEO_NOTE | filters.Document.VIDEO,
             received_video,
         )],
-        states={AWAIT_RANGE: [MessageHandler(filters.TEXT & ~filters.COMMAND, do_cut_from_upload)]},
+        states={
+            AWAIT_RANGE: [MessageHandler(filters.TEXT & ~filters.COMMAND, do_cut_from_upload)],
+            AWAIT_MODE: [CallbackQueryHandler(pick_mode, pattern=r"^mode:(normal|vertical|webcam)$")],
+        },
         fallbacks=[CommandHandler("start", start)],
         per_message=False,
     )
