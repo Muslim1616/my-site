@@ -9,6 +9,7 @@ QR-коды, генератор паролей. Монетизация — пр�
 |---|---|
 | 🕐 Напоминания | Пишете `09:30 Позвонить маме` — бот напомнит. Лимит: 5 (бесплатно) / 50 (премиум) |
 | 💱 Курсы валют | USD, EUR, CNY, GBP из ЦБ РФ, кэш на день |
+| 📷 Фото в ответ | Пришлите фото с примерами — OCR распознает и решит (Docker-деплой) |
 | 🔳 QR-код | Любой текст/ссылка → картинка QR |
 | 🔑 Пароль | Случайный пароль 12/16/24 символа |
 | ⭐ Премиум | 25 Stars / 30 дней через встроенную оплату Telegram |
@@ -29,9 +30,7 @@ Telegram → **@userinfobot** → Start → сохраните число `Id`.
 2. **New + → Web Service** → выберите репозиторий `my-site`
 3. Настройки:
    - **Root Directory**: `tools-bot`
-   - **Runtime**: Python 3
-   - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `python bot.py`
+   - **Language**: Docker (обязательно — в образе установлен OCR для решения по фото)
    - **Instance Type**: Free
 4. **Advanced → Add Environment Variable**:
    - `BOT_TOKEN` — токен из шага 1

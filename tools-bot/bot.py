@@ -4,6 +4,7 @@ import ast
 import logging
 import operator
 import random
+import re
 import sqlite3
 import string
 from datetime import datetime, timedelta, timezone
@@ -44,14 +45,16 @@ FREE_REMINDER_LIMIT = 5
 PREMIUM_REMINDER_LIMIT = 50
 
 MAIN_TEXT = (
-    "<b>Мультибот</b> — набор практичных инструментов.\n\n"
-    "— <b>Напоминания</b>: до 5 одновременно (50 с премиум)\n"
-    "— <b>Курсы валют</b>: ЦБ РФ, конвертер сумм\n"
-    "— <b>Погода</b>: текущая и на день, любой город\n"
-    "— <b>QR-коды</b>: из ссылки или текста\n"
-    "— <b>Калькулятор</b>: арифметика со скобками\n"
-    "— <b>Пароли</b>: 12–24 символа, криптостойкие\n\n"
-    "Выберите раздел на кнопках ниже."
+    "<b>Мультибот</b> — карманный комбайн на каждый день.\n\n"
+    "🕐 <b>Напоминания</b> — вовремя напомнит, ничего не забудете\n"
+    "💱 <b>Валюты</b> — курс ЦБ РФ и пересчёт сумм на лету\n"
+    "🌤 <b>Погода</b> — по любому городу, коротко и по делу\n"
+    "📷 <b>Фото в ответ</b> — пришлите фото с примерами, верну решения\n"
+    "🔳 <b>QR-код</b> — из любой ссылки за секунду\n"
+    "🧮 <b>Калькулятор</b> — со скобками и степенями\n"
+    "🔑 <b>Пароли</b> — взломостойкие, в один клик\n\n"
+    "⭐ Премиум: 50 напоминаний вместо 5 — и поддержка проекта.\n\n"
+    "Жмите кнопку — работаем."
 )
 
 main_kb = InlineKeyboardMarkup(
@@ -68,7 +71,8 @@ main_kb = InlineKeyboardMarkup(
             InlineKeyboardButton("QR-код", callback_data="tools:qr"),
             InlineKeyboardButton("Пароль", callback_data="tools:pass"),
         ],
-        [InlineKeyboardButton("Премиум", callback_data="tools:premium")],
+        [InlineKeyboardButton("📷 Решить по фото", callback_data="tools:photo")],
+        [InlineKeyboardButton("⭐ Премиум", callback_data="tools:premium")],
     ]
 )
 
@@ -435,6 +439,14 @@ async def tools_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             back_kb)
     elif action == "pass":
         await show(query, context, "Выберите длину пароля:", password_kb)
+    elif action == "photo":
+        context.user_data["mode"] = "photo"
+        await show(query, context,
+            "<b>Решение по фото</b>\n\n"
+            "Пришлите фото задания — распознаю текст и решу примеры.\n\n"
+            "Лучше всего считываются печатные примеры: <code>12 + 34</code>, "
+            "<code>(1500-300)/4</code>. Рукописное распознаёт хуже.",
+            back_kb)
     elif action == "premium":
         user = get_user(query.from_user.id)
         if is_premium(user):
@@ -653,6 +665,74 @@ async def weather_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     await send_weather(update, context, update.message.text)
 
 
+def ocr_bytes(data: bytes) -> str:
+    try:
+        import pytesseract
+        from PIL import Image
+    except ImportError:
+        return ""
+    try:
+        img = Image.open(io.BytesIO(data)).convert("RGB")
+        return pytesseract.image_to_string(img, lang="rus+eng")
+    except Exception:
+        logger.exception("OCR failed")
+        return ""
+
+
+MATH_LINE = re.compile(r"^[\d\s\.\,\+\-\*/\^\(\)%]+$")
+
+
+def solve_expressions(text: str) -> list[tuple[str, object]]:
+    results = []
+    for raw in text.splitlines():
+        line = raw.strip().rstrip(".,;:=")
+        line = re.sub(r"^\(?\d+\)?[.)]\s*", "", line).strip()
+        if len(line) < 3 or not MATH_LINE.match(line):
+            continue
+        if not re.search(r"\d", line) or not re.search(r"[\+\-\*/\^%]", line):
+            continue
+        expr = line.replace("^", "**").replace(",", ".")
+        try:
+            val = safe_eval(expr)
+            results.append((line, val))
+        except Exception:
+            continue
+        if len(results) >= 10:
+            break
+    return results
+
+
+import html as _html
+
+
+async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.message.reply_text("Обрабатываю фото, секунду…")
+    photo = update.message.photo[-1]
+    f = await photo.get_file()
+    buf = io.BytesIO()
+    await f.download_to_memory(buf)
+    text = ocr_bytes(buf.getvalue())
+    if not text:
+        await update.message.reply_text(
+            "Модуль распознавания недоступен на этом сервере. "
+            "Для фото-решения разверните бота через Docker (см. README).",
+        )
+        return
+    results = solve_expressions(text)
+    if results:
+        lines = [f"{i}. <code>{_html.escape(e)}</code> = <b>{v}</b>"
+                 for i, (e, v) in enumerate(results, 1)]
+        reply = "<b>Ответы:</b>\n" + "\n".join(lines)
+    else:
+        snippet = _html.escape(text.strip()[:300]) or "(пусто)"
+        reply = (
+            "Не нашёл решаемых примеров на фото.\n"
+            "Лучше всего распознаётся печатный текст с примерами вида <code>12 + 34</code>.\n\n"
+            f"<b>Распознанный текст:</b>\n<code>{snippet}</code>"
+        )
+    await update.message.reply_text(reply, parse_mode=ParseMode.HTML, reply_markup=back_kb)
+
+
 async def smart_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     text = update.message.text.strip()
     lowered = text.lower()
@@ -768,12 +848,13 @@ def main() -> None:
     app.add_handler(CommandHandler("tz", tz_command))
     app.add_handler(CommandHandler("stats", stats))
     app.add_handler(CallbackQueryHandler(menu, pattern=r"^tools:menu$"))
-    app.add_handler(CallbackQueryHandler(tools_router, pattern=r"^tools:(rem|rates|weather|calc|qr|pass|premium)$"))
+    app.add_handler(CallbackQueryHandler(tools_router, pattern=r"^tools:(rem|rates|weather|calc|qr|pass|photo|premium)$"))
     app.add_handler(CallbackQueryHandler(make_password, pattern=r"^pass:\d+$"))
     app.add_handler(CallbackQueryHandler(delete_reminder, pattern=r"^del:\d+$"))
     app.add_handler(PreCheckoutQueryHandler(precheckout))
     app.add_handler(rem_conv)
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, smart_text))
+    app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
     app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, successful_payment))
 
     app.job_queue.run_repeating(check_reminders, interval=30, first=10)
