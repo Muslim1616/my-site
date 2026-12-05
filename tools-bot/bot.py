@@ -43,6 +43,11 @@ ASSETS = Path(__file__).parent / "assets"
 PREMIUM_PRICE_STARS = 25
 FREE_REMINDER_LIMIT = 5
 PREMIUM_REMINDER_LIMIT = 50
+FREE_AI_LIMIT = 10
+PREMIUM_AI_LIMIT = 200
+TIKTOK_RE = re.compile(
+    r"(https?://)?(www\.|vm\.|vt\.)?(tiktok\.com)/\S+", re.IGNORECASE
+)
 
 MAIN_TEXT = (
     "<b>Мультибот</b> — карманный комбайн на каждый день.\n\n"
@@ -52,6 +57,8 @@ MAIN_TEXT = (
     "📷 <b>Фото в ответ</b> — пришлите фото с примерами, верну решения\n"
     "🔳 <b>QR-код</b> — из любой ссылки за секунду\n"
     "🧮 <b>Калькулятор</b> — со скобками и степенями\n"
+    "🎬 <b>Видео без водяного знака</b> — кинь ссылку на TikTok, верну чистое видео\n"
+    "🤖 <b>ИИ-чат</b> — спроси что угодно, отвечает нейросеть\n"
     "🔑 <b>Пароли</b> — взломостойкие, в один клик\n"
     "🍽 <b>Калории</b> — фото еды: блюдо, ккал, БЖУ\n\n"
     "⭐ Премиум: 50 напоминаний вместо 5 — и поддержка проекта.\n\n"
@@ -71,6 +78,10 @@ main_kb = InlineKeyboardMarkup(
         [
             InlineKeyboardButton("QR-код", callback_data="tools:qr"),
             InlineKeyboardButton("Пароль", callback_data="tools:pass"),
+        ],
+        [
+            InlineKeyboardButton("📥 Видео без знака", callback_data="tools:video"),
+            InlineKeyboardButton("🤖 ИИ-чат", callback_data="tools:ai"),
         ],
         [
             InlineKeyboardButton("📷 Решить по фото", callback_data="tools:photo"),
@@ -147,6 +158,13 @@ def init_db() -> None:
             "at_utc TEXT NOT NULL, "
             "text TEXT NOT NULL)"
         )
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS ai_usage ("
+            "user_id INTEGER NOT NULL, "
+            "day TEXT NOT NULL, "
+            "count INTEGER NOT NULL DEFAULT 0, "
+            "PRIMARY KEY (user_id, day))"
+        )
 
 
 def get_user(user_id: int, username: str = "") -> sqlite3.Row:
@@ -182,6 +200,30 @@ def is_premium(user: sqlite3.Row) -> bool:
 
 def reminder_limit(user: sqlite3.Row) -> int:
     return PREMIUM_REMINDER_LIMIT if is_premium(user) else FREE_REMINDER_LIMIT
+
+
+def ai_limit(user: sqlite3.Row) -> int:
+    return PREMIUM_AI_LIMIT if is_premium(user) else FREE_AI_LIMIT
+
+
+def ai_used_today(user_id: int) -> int:
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with db() as conn:
+        row = conn.execute(
+            "SELECT count FROM ai_usage WHERE user_id = ? AND day = ?",
+            (user_id, today),
+        ).fetchone()
+    return row["count"] if row else 0
+
+
+def ai_count_request(user_id: int) -> None:
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    with db() as conn:
+        conn.execute(
+            "INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, 1) "
+            "ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1",
+            (user_id, today),
+        )
 
 
 async def show(query, context: ContextTypes.DEFAULT_TYPE, text: str,
@@ -465,6 +507,30 @@ async def tools_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             "Лучше всего считываются печатные примеры: <code>12 + 34</code>, "
             "<code>(1500-300)/4</code>. Рукописное распознаёт хуже.",
             back_kb)
+    elif action == "video":
+        await show(query, context,
+            "<b>Видео без водяного знака</b>\n\n"
+            "Просто отправь ссылку на видео из TikTok — бот пришлёт чистое видео, "
+            "которое можно скачать и постить куда угодно.\n\n"
+            "Можно даже не нажимать кнопки: сразу вставь ссылку в чат.",
+            back_kb)
+    elif action == "ai":
+        if not os.environ.get("GEMINI_API_KEY"):
+            await show(query, context,
+                "<b>ИИ-чат</b>\n\n"
+                "Функция подключается бесплатно через Google Gemini. "
+                "Ключ не настроен на сервере — см. README, раздел «ИИ-чат».",
+                back_kb)
+        else:
+            context.user_data["mode"] = "ai"
+            used = ai_used_today(query.from_user.id)
+            await show(query, context,
+                "<b>ИИ-чат</b>\n\n"
+                "Напиши вопрос — отвечу за пару секунд. Примеры:\n"
+                "<code>объясни теорему Пифагора простыми словами</code>\n"
+                "<code>придумай подпись для фото в инсту</code>\n\n"
+                f"Сегодня использовано: {used} из {ai_limit(get_user(query.from_user.id))}",
+                back_kb)
     elif action == "premium":
         user = get_user(query.from_user.id)
         if is_premium(user):
@@ -477,6 +543,7 @@ async def tools_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             await show(query, context,
                 f"<b>Премиум — {PREMIUM_PRICE_STARS} Stars за 30 дней</b>\n\n"
                 f"— до {PREMIUM_REMINDER_LIMIT} напоминаний вместо {FREE_REMINDER_LIMIT}\n"
+                f"— до {PREMIUM_AI_LIMIT} запросов к ИИ в день вместо {FREE_AI_LIMIT}\n"
                 f"— поддержка развития бота\n\n"
                 f"Оплата через Telegram Stars.",
                 premium_kb)
@@ -783,6 +850,100 @@ async def handle_calories_photo(update: Update, context: ContextTypes.DEFAULT_TY
     await update.message.reply_text(answer, reply_markup=back_kb)
 
 
+async def gemini_chat(text: str) -> str:
+    key = os.environ.get("GEMINI_API_KEY")
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        "gemini-2.0-flash:generateContent?key=" + key
+    )
+    prompt = (
+        "Ты — дружелюбный и полезный помощник в Telegram. Отвечай на русском, "
+        "коротко и по делу (1-6 предложений, списки где уместно). "
+        "Если просят код — дай код. Никогда не обсуждай темы 18+, "
+        "азартные игры и всё незаконное — вежливо откажись."
+    )
+    payload = {
+        "contents": [{
+            "parts": [{"text": prompt + "\n\nВопрос пользователя: " + text}]
+        }]
+    }
+    async with httpx.AsyncClient(timeout=60) as client:
+        resp = await client.post(url, json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+    return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+
+
+async def handle_ai_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user = get_user(update.effective_user.id)
+    limit = ai_limit(user)
+    used = ai_used_today(update.effective_user.id)
+    if used >= limit:
+        await update.message.reply_text(
+            f"<b>Дневной лимит ИИ исчерпан ({used}/{limit}).</b>\n"
+            f"Лимит обновится завтра, либо оформи премиум — там {PREMIUM_AI_LIMIT} запросов в день.",
+            parse_mode=ParseMode.HTML,
+            reply_markup=premium_kb,
+        )
+        return
+    await context.bot.send_chat_action(update.effective_chat.id, "typing")
+    try:
+        answer = await gemini_chat(update.message.text[:4000])
+        ai_count_request(update.effective_user.id)
+    except Exception:
+        logger.exception("Gemini chat failed")
+        answer = None
+    if answer is None:
+        await update.message.reply_text(
+            "ИИ временно недоступен. Попробуй ещё раз через минуту.",
+            reply_markup=back_kb,
+        )
+        return
+    left = limit - ai_used_today(update.effective_user.id)
+    tail = f"\n\n<i>Осталось запросов сегодня: {left}</i>" if left <= 3 else ""
+    await update.message.reply_text(answer + tail, parse_mode=ParseMode.HTML, reply_markup=back_kb)
+
+
+async def handle_tiktok(update: Update, context: ContextTypes.DEFAULT_TYPE, url: str) -> None:
+    msg = await update.message.reply_text("Скачиваю видео, секунд 10…")
+    try:
+        async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
+            r = await client.get(
+                "https://www.tikwm.com/api/",
+                params={"url": url, "hd": "1"},
+            )
+            r.raise_for_status()
+            data = r.json()
+            if data.get("code") != 0 or not data.get("data"):
+                raise RuntimeError(data.get("msg") or "сервис не ответил")
+            play = data["data"].get("hdplay") or data["data"].get("play")
+            if play:
+                play = play if play.startswith("http") else "https://www.tikwm.com" + play
+            if not play:
+                raise RuntimeError("видео не найдено")
+            vr = await client.get(play)
+            vr.raise_for_status()
+            video_bytes = vr.content
+        if len(video_bytes) > 48 * 1024 * 1024:
+            await msg.edit_text(
+                "Видео слишком большое для отправки (больше 48 МБ). Попробуй обычное качество."
+            )
+            return
+        buf = io.BytesIO(video_bytes)
+        buf.name = "video.mp4"
+        caption = "🎬 Готово! Видео без водяного знака — жми ▶️ и сохраняй."
+        await msg.delete()
+        await update.message.reply_video(video=buf, caption=caption)
+    except Exception as e:
+        logger.warning("TikTok download failed: %s", e)
+        try:
+            await msg.edit_text(
+                "Не получилось скачать. Проверь ссылку — она должна вести на видео в TikTok."
+            )
+        except Exception:
+            pass
+
+
 async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if context.user_data.get("mode") == "calories":
         await handle_calories_photo(update, context)
@@ -817,6 +978,13 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 async def smart_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     text = update.message.text.strip()
     lowered = text.lower()
+    if context.user_data.get("mode") == "ai":
+        await handle_ai_text(update, context)
+        return
+    m = TIKTOK_RE.search(text)
+    if m:
+        await handle_tiktok(update, context, m.group(0))
+        return
     has_digit = any(c.isdigit() for c in lowered)
     math_ops = any(op in lowered for op in "+-*/^")
     if has_digit and math_ops and not any(ch.isalpha() for ch in lowered.replace("^", "")):
@@ -832,6 +1000,9 @@ async def smart_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         if result:
             await update.message.reply_text(result, parse_mode=ParseMode.HTML, reply_markup=back_kb)
             return
+    if os.environ.get("GEMINI_API_KEY"):
+        await handle_ai_text(update, context)
+        return
     await update.message.reply_text(
         "Команда не распознана. Откройте меню: /start",
         reply_markup=main_kb,
@@ -867,7 +1038,8 @@ async def premium_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     await update.effective_message.reply_text(
         f"<b>Премиум — {PREMIUM_PRICE_STARS} Stars за 30 дней</b>\n\n"
         f"— до {PREMIUM_REMINDER_LIMIT} напоминаний вместо {FREE_REMINDER_LIMIT}\n"
-        f"— поддержка развития бота\n\nОплата через Telegram Stars.",
+        f"— до {PREMIUM_AI_LIMIT} запросов к ИИ в день вместо {FREE_AI_LIMIT}\n\n"
+        "Оплата через Telegram Stars.",
         parse_mode=ParseMode.HTML,
         reply_markup=premium_kb,
     )
@@ -929,7 +1101,7 @@ def main() -> None:
     app.add_handler(CommandHandler("tz", tz_command))
     app.add_handler(CommandHandler("stats", stats))
     app.add_handler(CallbackQueryHandler(menu, pattern=r"^tools:menu$"))
-    app.add_handler(CallbackQueryHandler(tools_router, pattern=r"^tools:(rem|rates|weather|calc|qr|pass|photo|calories|premium)$"))
+    app.add_handler(CallbackQueryHandler(tools_router, pattern=r"^tools:(rem|rates|weather|calc|qr|pass|photo|calories|video|ai|premium)$"))
     app.add_handler(CallbackQueryHandler(make_password, pattern=r"^pass:\d+$"))
     app.add_handler(CallbackQueryHandler(delete_reminder, pattern=r"^del:\d+$"))
     app.add_handler(PreCheckoutQueryHandler(precheckout))
