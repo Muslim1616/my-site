@@ -133,7 +133,7 @@
   function openFile(f) {
     if (!f) return;
     if (f.size > 500 * 1024 * 1024) {
-      alert("Файл больше 500 МБ — браузер может не справиться. Возьми видео поменьше или используй бота.");
+      alert("Файл больше 500 МБ — браузер может не справиться. Возьми видео поменьше или укороти его.");
       return;
     }
     clearFile();
@@ -204,7 +204,7 @@
     if (isNaN(start) || start < 0) { setError("Не понял «Начало». Пример: 0, 30 или 1:30"); return; }
     if (isNaN(end) || end <= start) { setError("«Конец» должен быть больше «Начала». Пример: 30 или 1:30"); return; }
     if (duration && end > duration + 1) { setError("Видео длиной " + fmtTime(duration) + " — конец не может быть больше."); return; }
-    if (end - start > 180) { setError("В браузере можно резать до 3 минут за раз. Для длинных видео используй бота."); return; }
+    if (end - start > 180) { setError("За раз можно резать до 3 минут. Для длинного видео сделай несколько клипов подряд."); return; }
 
     busy = true;
     btnCut.disabled = true;
@@ -254,7 +254,7 @@
       ffmpeg.deleteFile("out.mp4").catch(function () {});
     }).catch(function (err) {
       var msg = (err && err.message) ? err.message : String(err);
-      setError("Не получилось: " + msg + ". Попробуй ещё раз или нарежь через бота в Telegram.");
+      setError("Не получилось: " + msg + ". Попробуй ещё раз — возможно, видео слишком длинное или тяжёлое.");
     });
   });
 
