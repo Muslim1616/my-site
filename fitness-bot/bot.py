@@ -178,7 +178,7 @@ def json_error(status: int, msg: str) -> web.Response:
     return web.json_response({"error": msg}, status=status)
 
 
-GEMINI_MODEL = "gemini-2.0-flash"
+GEMINI_MODEL = "gemini-flash-latest"
 
 MEAL_PROMPT = (
     "Ты — нутрициолог. Оцени еду и верни СТРОГО JSON без markdown:\n"
