@@ -12,6 +12,7 @@ import logging
 import os
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import parse_qsl
 
 import httpx
 from aiohttp import web
@@ -147,7 +148,7 @@ def compute_targets(p: dict) -> dict:
 
 def validate_init_data(init_data: str):
     try:
-        pairs = dict(p.split("=", 1) for p in init_data.split("&") if "=" in p)
+        pairs = dict(parse_qsl(init_data, keep_blank_values=True))
     except Exception:
         return None
     hash_value = pairs.pop("hash", None)
