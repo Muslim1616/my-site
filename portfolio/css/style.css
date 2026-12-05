@@ -295,11 +295,58 @@ p {
   position: absolute;
   top: -240px;
   right: -160px;
-  width: 560px;
-  height: 560px;
+  width: 680px;
+  height: 680px;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--accent-soft) 0%, transparent 65%);
+  background: radial-gradient(circle, var(--accent-soft) 0%, transparent 62%);
   pointer-events: none;
+}
+
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3fb950;
+  animation: pulse 2.4s ease infinite;
+}
+
+.hero::before {
+  content: "М";
+  position: absolute;
+  top: -110px;
+  right: -30px;
+  font-family: var(--font-sans);
+  font-size: 440px;
+  font-weight: 800;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--line-2);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border: 1px solid var(--line-2);
+  border-radius: 100px;
+  padding: 8px 16px;
+  margin-bottom: 24px;
+  background: var(--panel);
+}
+
+.hero h1 em {
+  font-style: normal;
+  color: var(--accent);
 }
 
 .hero .container {
@@ -1047,7 +1094,20 @@ table.price tr:last-child td {
   }
 
   .hero {
-    padding: 72px 0 64px;
+    padding: 52px 0 56px;
+  }
+
+  .hero::before {
+    font-size: 250px;
+    top: -60px;
+    right: -50px;
+    opacity: 0.4;
+  }
+
+  .hero-badge {
+    padding: 7px 13px;
+    font-size: 0.62rem;
+    margin-bottom: 18px;
   }
 
   .topbar-inner {
