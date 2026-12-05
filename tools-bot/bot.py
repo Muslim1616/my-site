@@ -52,7 +52,8 @@ MAIN_TEXT = (
     "📷 <b>Фото в ответ</b> — пришлите фото с примерами, верну решения\n"
     "🔳 <b>QR-код</b> — из любой ссылки за секунду\n"
     "🧮 <b>Калькулятор</b> — со скобками и степенями\n"
-    "🔑 <b>Пароли</b> — взломостойкие, в один клик\n\n"
+    "🔑 <b>Пароли</b> — взломостойкие, в один клик\n"
+    "🍽 <b>Калории</b> — фото еды: блюдо, ккал, БЖУ\n\n"
     "⭐ Премиум: 50 напоминаний вместо 5 — и поддержка проекта.\n\n"
     "Жмите кнопку — работаем."
 )
@@ -71,7 +72,10 @@ main_kb = InlineKeyboardMarkup(
             InlineKeyboardButton("QR-код", callback_data="tools:qr"),
             InlineKeyboardButton("Пароль", callback_data="tools:pass"),
         ],
-        [InlineKeyboardButton("📷 Решить по фото", callback_data="tools:photo")],
+        [
+            InlineKeyboardButton("📷 Решить по фото", callback_data="tools:photo"),
+            InlineKeyboardButton("🍽 Калории", callback_data="tools:calories"),
+        ],
         [InlineKeyboardButton("⭐ Премиум", callback_data="tools:premium")],
     ]
 )
@@ -439,6 +443,20 @@ async def tools_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             back_kb)
     elif action == "pass":
         await show(query, context, "Выберите длину пароля:", password_kb)
+    elif action == "calories":
+        if not os.environ.get("GEMINI_API_KEY"):
+            await show(query, context,
+                "<b>Калории по фото</b>\n\n"
+                "Функция подключается бесплатно через Google Gemini.\n"
+                "Ключ не настроен на сервере — см. README, раздел «Калории».",
+                back_kb)
+        else:
+            context.user_data["mode"] = "calories"
+            await show(query, context,
+                "<b>Калории по фото</b>\n\n"
+                "Пришлите фото еды — определю блюдо, порцию, калории и БЖУ.\n"
+                "Точность оценки: ±15–20%.",
+                back_kb)
     elif action == "photo":
         context.user_data["mode"] = "photo"
         await show(query, context,
@@ -705,7 +723,70 @@ def solve_expressions(text: str) -> list[tuple[str, object]]:
 import html as _html
 
 
+CALORIE_PROMPT = (
+    "Посмотри на фото. Если это еда: определи блюдо, оцени размер порции и "
+    "посчитай калорийность и БЖУ. Ответь кратко в формате:\n"
+    "Блюдо: <название>\n"
+    "Порция: <оценка>\n"
+    "Калории: ~N ккал\n"
+    "Белки: X г, Жиры: Y г, Углеводы: Z г\n"
+    "Затем одной строкой — полезный комментарий.\n"
+    "Если на фото не еда, напиши ровно: На фото не еда."
+)
+
+
+async def gemini_calories(image_bytes: bytes) -> str:
+    import base64
+    key = os.environ.get("GEMINI_API_KEY")
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        "gemini-2.0-flash:generateContent?key=" + key
+    )
+    payload = {
+        "contents": [{
+            "parts": [
+                {"text": CALORIE_PROMPT},
+                {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(image_bytes).decode()}},
+            ]
+        }]
+    }
+    async with httpx.AsyncClient(timeout=60) as client:
+        resp = await client.post(url, json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+    return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+
+
+async def handle_calories_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    context.user_data.pop("mode", None)
+    await update.message.reply_text("Анализирую фото, это займёт пару секунд…")
+    photo = update.message.photo[-1]
+    f = await photo.get_file()
+    buf = io.BytesIO()
+    await f.download_to_memory(buf)
+    try:
+        answer = await gemini_calories(buf.getvalue())
+    except Exception:
+        logger.exception("Gemini request failed")
+        answer = None
+    if answer is None:
+        await update.message.reply_text(
+            "Сервис анализа недоступен. Попробуйте позже.", reply_markup=back_kb
+        )
+        return
+    if "не еда" in answer.lower():
+        await update.message.reply_text(
+            "На этом фото я не нашёл еды. Пришлите фото блюда.",
+            reply_markup=back_kb,
+        )
+        return
+    await update.message.reply_text(answer, reply_markup=back_kb)
+
+
 async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if context.user_data.get("mode") == "calories":
+        await handle_calories_photo(update, context)
+        return
     await update.message.reply_text("Обрабатываю фото, секунду…")
     photo = update.message.photo[-1]
     f = await photo.get_file()
@@ -848,7 +929,7 @@ def main() -> None:
     app.add_handler(CommandHandler("tz", tz_command))
     app.add_handler(CommandHandler("stats", stats))
     app.add_handler(CallbackQueryHandler(menu, pattern=r"^tools:menu$"))
-    app.add_handler(CallbackQueryHandler(tools_router, pattern=r"^tools:(rem|rates|weather|calc|qr|pass|photo|premium)$"))
+    app.add_handler(CallbackQueryHandler(tools_router, pattern=r"^tools:(rem|rates|weather|calc|qr|pass|photo|calories|premium)$"))
     app.add_handler(CallbackQueryHandler(make_password, pattern=r"^pass:\d+$"))
     app.add_handler(CallbackQueryHandler(delete_reminder, pattern=r"^del:\d+$"))
     app.add_handler(PreCheckoutQueryHandler(precheckout))
