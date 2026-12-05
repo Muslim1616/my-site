@@ -13,6 +13,21 @@
     <div class="loading-bar"><div></div></div>
   </div>
 
+  <div id="agreement" class="screen" hidden>
+    <h1 class="ob-title">Соглашение</h1>
+    <p class="ob-sub">Прочитай перед началом — это важно</p>
+    <div class="card agree-text">
+      <p><b>1.</b> Планы тренировок, нормы калорий и ответы тренера генерирует искусственный интеллект автоматически.</p>
+      <p><b>2.</b> Рекомендации носят информационный характер и не являются медицинской услугой или диагнозом.</p>
+      <p><b>3.</b> Перед началом тренировок и изменением питания проконсультируйся с врачом, особенно при хронических заболеваниях и травмах.</p>
+      <p><b>4.</b> Ответственность за применение рекомендаций и своё здоровье ты берёшь на себя.</p>
+      <p><b>5.</b> Данные профиля, питания, тренировок и веса хранятся в базе приложения и используются только для его работы.</p>
+    </div>
+    <div class="ob-nav">
+      <button id="agreeBtn" class="btn primary grow">Принимаю и начинаю</button>
+    </div>
+  </div>
+
   <div id="onboarding" class="screen" hidden>
     <div class="ob-top">
       <div class="ob-progress"><div id="obProg"></div></div>
@@ -78,7 +93,10 @@
         <div class="view-title" id="viewTitle">Главная</div>
         <div class="date" id="todayDate"></div>
       </div>
-      <div class="streak" id="streakBadge">Стрик 0</div>
+      <div class="top-chips">
+        <div class="streak" id="streakBadge">Стрик 0</div>
+        <div class="streak plan-chip" id="planChip" data-go="paywall" hidden></div>
+      </div>
     </header>
 
     <main id="views">
@@ -166,6 +184,9 @@
         <h2 class="section-title">Быстрое добавление</h2>
         <div id="quickFoods" class="chips"></div>
 
+        <h2 class="section-title">Съедено сегодня</h2>
+        <div class="card" id="mealFull"></div>
+
         <h2 class="section-title">Вручную</h2>
         <div class="card">
           <div class="manual-grid">
@@ -215,6 +236,25 @@
           <button class="btn ghost wide" id="btnReprofile">Изменить данные</button>
         </div>
       </section>
+
+      <section class="view" id="view-paywall" hidden>
+        <div class="card">
+          <div class="card-title">Что входит в PRO</div>
+          <div class="pay-item">ИИ-тренер — ответы 24/7 с учётом твоего профиля</div>
+          <div class="pay-item">Калории и БЖУ по описанию словами</div>
+          <div class="pay-item">Калории по фото еды</div>
+        </div>
+        <div class="card">
+          <div class="card-title" id="planTitle">Fitness Coach PRO</div>
+          <div class="hint" id="planDesc"></div>
+          <button class="btn primary wide" id="subBtn">Подключить PRO</button>
+          <div class="hint" id="subHint" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Бесплатно навсегда</div>
+          <div class="hint">Дневник питания вручную, вода, тренировки с таймером, вес, стрик и статистика.</div>
+        </div>
+      </section>
     </main>
 
     <nav class="tabbar">
@@ -223,6 +263,7 @@
       <button class="tab" data-tab="food"><span>Еда</span></button>
       <button class="tab" data-tab="coach"><span>Тренер</span></button>
       <button class="tab" data-tab="progress"><span>Прогресс</span></button>
+      <button class="tab" data-tab="paywall"><span>PRO</span></button>
     </nav>
   </div>
 

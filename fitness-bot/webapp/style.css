@@ -273,3 +273,24 @@ main { flex: 1; padding: 6px 18px 20px; }
   font-size: 13px; font-weight: 600; padding: 11px 16px; border-radius: 10px;
   max-width: 88%; text-align: center;
 }
+
+/* ---------- agreement ---------- */
+.agree-text p { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.agree-text p:last-child { margin-bottom: 0; }
+.agree-text b { color: var(--text); }
+
+/* ---------- top chips ---------- */
+.top-chips { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.plan-chip { cursor: pointer; }
+
+/* ---------- paywall ---------- */
+.pay-item { padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.pay-item:last-child { border-bottom: none; padding-bottom: 0; }
+#subBtn { margin-top: 14px; }
+
+/* ---------- meals ---------- */
+.meal-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.meal-del {
+  background: none; border: none; color: var(--muted); font-size: 18px;
+  line-height: 1; padding: 0 2px; cursor: pointer; font-family: inherit;
+}

@@ -11,21 +11,24 @@ import json
 import logging
 import os
 import sqlite3
+import time
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import parse_qsl
 
 import httpx
 from aiohttp import web
-from aiogram import Bot, Dispatcher
+from aiogram import Bot, Dispatcher, F
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     BotCommand,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    LabeledPrice,
     MenuButtonWebApp,
     Message,
+    PreCheckoutQuery,
     WebAppInfo,
 )
 
@@ -44,6 +47,9 @@ APP_URL = (
 DB_PATH = os.environ.get("DB_PATH", "fitness.db")
 PORT = int(os.environ.get("PORT", "10000"))
 WEBHOOK_PATH = f"/{BOT_TOKEN}"
+TRIAL_DAYS = 7
+PREMIUM_DAYS = 30
+PRO_PRICE_STARS = 150
 
 bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
 dp = Dispatcher()
@@ -56,7 +62,8 @@ WELCOME = (
     "🍽 Питание: ИИ посчитает калории по фото или описанию\n"
     "💧 Трекер воды\n"
     "📈 График веса и стрик\n"
-    "🤖 ИИ-тренер отвечает на вопросы 24/7\n\n"
+    "🤖 ИИ-тренер отвечает на вопросы 24/7\n"
+"⭐ 7 дней PRO бесплатно: ИИ-тренер и калории по фото\n\n"
     "Жми кнопку ниже — и погнали!"
 )
 
@@ -111,6 +118,11 @@ def init_db() -> None:
             );
             """
         )
+        for col in ("agreed_at", "premium_until"):
+            try:
+                conn.execute("ALTER TABLE profile ADD COLUMN " + col + " INTEGER")
+            except sqlite3.OperationalError:
+                pass
 
 
 def today_str() -> str:
@@ -260,6 +272,28 @@ def get_profile_row(user_id: int):
         ).fetchone()
 
 
+def plan_info(user_id: int) -> dict:
+    row = get_profile_row(user_id)
+    now = int(time.time())
+    until = int(row["premium_until"] or 0) if row else 0
+    return {
+        "agreed": bool(row and row["agreed_at"]),
+        "premium_until": until,
+        "is_premium": until > now,
+        "price_stars": PRO_PRICE_STARS,
+    }
+
+
+def require_premium(user_id: int):
+    if not plan_info(user_id)["is_premium"]:
+        return web.json_response(
+            {"error": "Эта функция доступна по подписке PRO",
+             "code": "premium_required"},
+            status=402,
+        )
+    return None
+
+
 def today_totals(user_id: int) -> dict:
     day = today_str()
     with db() as conn:
@@ -308,8 +342,14 @@ def workout_streak(user_id: int) -> int:
 async def handle_state(request: web.Request) -> web.Response:
     user_id = auth(request)
     row = get_profile_row(user_id)
-    if not row:
-        return web.json_response({"profile": None})
+    prof = None
+    if row:
+        try:
+            prof = json.loads(row["data"])
+        except Exception:
+            prof = None
+    if not prof:
+        return web.json_response({"profile": None, "plan": plan_info(user_id)})
     with db() as conn:
         weights = [
             {"day": r["day"], "kg": r["kg"]}
@@ -325,7 +365,8 @@ async def handle_state(request: web.Request) -> web.Response:
             )
         ]
     return web.json_response({
-        "profile": json.loads(row["data"]),
+        "profile": prof,
+        "plan": plan_info(user_id),
         "targets": json.loads(row["targets"]),
         "today": today_totals(user_id),
         "streak": workout_streak(user_id),
@@ -390,7 +431,67 @@ async def handle_meal(request: web.Request) -> web.Response:
     return web.json_response({"meal": meal, "today": today_totals(user_id)})
 
 
+async def handle_agree(request: web.Request) -> web.Response:
+    user_id = auth(request)
+    now = int(time.time())
+    with db() as conn:
+        conn.execute(
+            "INSERT INTO profile (user_id, data, targets, updated, agreed_at, premium_until) "
+            "VALUES (?, '', '{}', ?, ?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET "
+            "agreed_at = COALESCE(agreed_at, excluded.agreed_at), "
+            "premium_until = CASE WHEN COALESCE(premium_until, 0) = 0 "
+            "THEN excluded.premium_until ELSE premium_until END",
+            (user_id, today_str(), now, now + TRIAL_DAYS * 86400),
+        )
+    return web.json_response({"ok": True, "plan": plan_info(user_id)})
+
+
+async def send_pro_invoice(chat_id: int) -> None:
+    await bot.send_invoice(
+        chat_id=chat_id,
+        title="Fitness Coach PRO",
+        description=(
+            "ИИ-тренер, калории по фото и описанию, "
+            f"ИИ-дневник питания. {PREMIUM_DAYS} дней."
+        ),
+        payload="pro_month",
+        provider_token="",
+        currency="XTR",
+        prices=[LabeledPrice(
+            label=f"PRO на {PREMIUM_DAYS} дней",
+            amount=PRO_PRICE_STARS,
+        )],
+    )
+
+
+async def handle_subscribe(request: web.Request) -> web.Response:
+    user_id = auth(request)
+    try:
+        await send_pro_invoice(user_id)
+    except Exception:
+        logger.exception("subscribe invoice failed")
+        return json_error(502, "Не удалось создать счёт — отправь боту команду /subscribe")
+    return web.json_response({"ok": True})
+
+
+async def handle_meal_delete(request: web.Request) -> web.Response:
+    user_id = auth(request)
+    body = await request.json()
+    try:
+        meal_id = int(body.get("id"))
+    except (TypeError, ValueError):
+        return json_error(400, "bad id")
+    with db() as conn:
+        conn.execute("DELETE FROM meals WHERE id = ? AND user_id = ?", (meal_id, user_id))
+    return web.json_response({"today": today_totals(user_id)})
+
+
 async def handle_meal_ai(request: web.Request) -> web.Response:
+    user_id = auth(request)
+    gate = require_premium(user_id)
+    if gate is not None:
+        return gate
     user_id = auth(request)
     if not GEMINI_API_KEY:
         return json_error(503, "ИИ не подключён — добавь ключ GEMINI_API_KEY в Render (Environment Variables)")
@@ -418,6 +519,9 @@ async def handle_meal_ai(request: web.Request) -> web.Response:
 
 async def handle_meal_photo(request: web.Request) -> web.Response:
     user_id = auth(request)
+    gate = require_premium(user_id)
+    if gate is not None:
+        return gate
     if not GEMINI_API_KEY:
         return json_error(503, "ИИ не подключён — добавь ключ GEMINI_API_KEY в Render (Environment Variables)")
     reader = await request.multipart()
@@ -517,6 +621,9 @@ async def handle_weight(request: web.Request) -> web.Response:
 
 async def handle_coach(request: web.Request) -> web.Response:
     user_id = auth(request)
+    gate = require_premium(user_id)
+    if gate is not None:
+        return gate
     if not GEMINI_API_KEY:
         return json_error(503, "ИИ не подключён — добавь ключ GEMINI_API_KEY в Render (Environment Variables)")
     body = await request.json()
@@ -580,6 +687,9 @@ def build_app() -> web.Application:
     app.router.add_post("/api/state", handle_state)
     app.router.add_post("/api/profile", handle_profile)
     app.router.add_post("/api/meal", handle_meal)
+    app.router.add_post("/api/agree", handle_agree)
+    app.router.add_post("/api/subscribe", handle_subscribe)
+    app.router.add_post("/api/meal_delete", handle_meal_delete)
     app.router.add_post("/api/meal_ai", handle_meal_ai)
     app.router.add_post("/api/meal_photo", handle_meal_photo)
     app.router.add_post("/api/water", handle_water)
@@ -604,6 +714,47 @@ def build_app() -> web.Application:
     return app
 
 
+@dp.pre_checkout_query()
+async def on_pre_checkout(query: PreCheckoutQuery) -> None:
+    await query.answer(ok=True)
+
+
+@dp.message(F.successful_payment)
+async def on_paid(message: Message) -> None:
+    uid = message.from_user.id
+    until = int(time.time()) + PREMIUM_DAYS * 86400
+    with db() as conn:
+        cur = conn.execute(
+            "UPDATE profile SET premium_until = MAX(COALESCE(premium_until, 0), ?) "
+            "WHERE user_id = ?",
+            (until, uid),
+        )
+        if cur.rowcount == 0:
+            p = {"sex": "male", "age": 25, "height": 175, "weight": 70,
+                 "goal": "keep", "activity": 1.375}
+            targets = compute_targets(p)
+            conn.execute(
+                "INSERT INTO profile (user_id, data, targets, updated, agreed_at, premium_until) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (uid, json.dumps(p), json.dumps(targets), today_str(),
+                 int(time.time()), until),
+            )
+    await message.answer(
+        "Оплата получена — PRO активен "
+        f"на {PREMIUM_DAYS} дней.\n"
+        "Открой приложение — ИИ-функции уже работают."
+    )
+
+
+@dp.message(Command("subscribe"))
+async def cmd_subscribe(message: Message) -> None:
+    try:
+        await send_pro_invoice(message.from_user.id)
+    except Exception:
+        logger.exception("cmd_subscribe failed")
+        await message.answer("Не удалось создать счёт, попробуй позже.")
+
+
 @dp.message(CommandStart())
 async def cmd_start(message: Message) -> None:
     kb = None
@@ -620,6 +771,7 @@ async def cmd_start(message: Message) -> None:
 async def on_startup() -> None:
     await bot.set_my_commands([
         BotCommand(command="start", description="Открыть Fitness Coach"),
+        BotCommand(command="subscribe", description="Оформить PRO"),
     ])
     if APP_URL:
         await bot.set_chat_menu_button(

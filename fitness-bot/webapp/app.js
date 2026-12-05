@@ -8,6 +8,8 @@
   var initData = tg ? tg.initData : "";
   var $ = function (id) { return document.getElementById(id); };
   var state = null;
+  var plan = null;
+  var pendingState = null;
   var chatHistory = [];
 
   var VIEW_TITLES = {
@@ -15,7 +17,8 @@
     workout: "Тренировки",
     food: "Питание",
     coach: "ИИ-тренер",
-    progress: "Прогресс"
+    progress: "Прогресс",
+    paywall: "PRO"
   };
 
   function haptic(ok) {
@@ -32,6 +35,11 @@
     t._tm = setTimeout(function () { t.hidden = true; }, ms || 2200);
   }
 
+  function onErr(e) {
+    if (e && e.code === "premium_required") { showView("paywall"); return; }
+    toast(e && e.message ? e.message : "Ошибка");
+  }
+
   function api(path, body, isForm) {
     var opts = {
       method: "POST",
@@ -45,7 +53,11 @@
     }
     return fetch("/api" + path, opts).then(function (r) {
       return r.json().then(function (j) {
-        if (!r.ok) throw new Error(j.error || "Ошибка сервера");
+        if (!r.ok) {
+          var err = new Error(j.error || "Ошибка сервера");
+          err.code = j.code;
+          throw err;
+        }
         return j;
       });
     });
@@ -158,6 +170,42 @@
       }).join("");
     }
     $("streakBadge").textContent = "Стрик " + (state.streak || 0);
+    renderPlanChip();
+    renderMealFull();
+  }
+
+  function renderPlanChip() {
+    var chip = $("planChip");
+    if (!plan) { chip.hidden = true; return; }
+    chip.hidden = false;
+    if (plan.is_premium) {
+      var days = Math.max(1, Math.ceil((plan.premium_until - Date.now() / 1000) / 86400));
+      chip.textContent = "PRO · " + days + " дн";
+    } else {
+      chip.textContent = "PRO";
+    }
+  }
+
+  function renderMealFull() {
+    if (!state || !state.today) return;
+    var box = $("mealFull");
+    if (!box) return;
+    var ms = state.today.meals || [];
+    if (!ms.length) {
+      box.innerHTML = '<div class="empty">Пока ничего не добавлено</div>';
+      return;
+    }
+    box.innerHTML = '<div class="card-title">Съедено сегодня</div>' + ms.slice().reverse().map(function (m) {
+      return '<div class="meal-item"><span>' + esc(m.name) + '</span><span class="meal-right"><span class="kcal">' +
+        Math.round(m.kcal) + ' ккал</span><button class="meal-del" data-del="' + m.id + '">×</button></span></div>';
+    }).join("");
+    box.querySelectorAll("[data-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        api("/meal_delete", { id: +b.dataset.del })
+          .then(function (r) { state.today = r.today; haptic(true); renderHome(); })
+          .catch(onErr);
+      });
+    });
   }
 
   function renderWorkouts() {
@@ -224,7 +272,7 @@
             renderHome();
             renderProgress();
           })
-          .catch(function (e) { toast(e.message); });
+          .catch(onErr);
       });
     }
 
@@ -313,7 +361,7 @@
             toast(f.n + " — добавлено");
             renderHome();
           })
-          .catch(function (e) { toast(e.message); });
+          .catch(onErr);
       });
     });
   }
@@ -330,6 +378,7 @@
     });
     $("viewTitle").textContent = VIEW_TITLES[name] || "Fitness Coach";
     if (name === "progress") renderProgress();
+    if (name === "paywall") renderPaywall();
     if (name === "workout" && $("workoutPlayer").hidden) renderWorkouts();
     window.scrollTo(0, 0);
   }
@@ -438,7 +487,7 @@
           haptic(true);
           renderHome();
         })
-        .catch(function (e) { toast(e.message); });
+        .catch(onErr);
     });
   });
 
@@ -454,7 +503,7 @@
         toast(r.meal.name + ": " + Math.round(r.meal.kcal) + " ккал");
         renderHome();
       })
-      .catch(function (e) { toast(e.message, 3000); })
+      .catch(function (e) { if (e.code === "premium_required") { showView("paywall"); return; } toast(e.message, 3000); })
       .finally(function () { btn.disabled = false; btn.textContent = "Добавить"; });
   });
 
@@ -471,7 +520,7 @@
         toast(r.meal.name + ": " + Math.round(r.meal.kcal) + " ккал");
         renderHome();
       })
-      .catch(function (e) { toast(e.message, 3000); });
+      .catch(function (e) { if (e.code === "premium_required") { showView("paywall"); return; } toast(e.message, 3000); });
   });
 
   $("mAdd").addEventListener("click", function () {
@@ -491,7 +540,7 @@
         toast("Добавлено");
         renderHome();
       })
-      .catch(function (e) { toast(e.message); });
+      .catch(onErr);
   });
 
   /* ---------- Тренер ---------- */
@@ -517,7 +566,13 @@
       .catch(function (e) {
         var tp = chat.querySelector(".typing");
         if (tp) tp.remove();
-        chat.insertAdjacentHTML("beforeend", '<div class="msg model">' + esc(e.message) + "</div>");
+        if (e.code === "premium_required") {
+          chat.insertAdjacentHTML("beforeend",
+            '<div class="msg model">ИИ-тренер доступен по подписке PRO</div>');
+          showView("paywall");
+        } else {
+          chat.insertAdjacentHTML("beforeend", '<div class="msg model">' + esc(e.message) + "</div>");
+        }
         chat.scrollTop = chat.scrollHeight;
       });
   }
@@ -544,13 +599,51 @@
         toast("Вес записан");
         renderProgress();
       })
-      .catch(function (e) { toast(e.message); });
+      .catch(onErr);
+  });
+
+  /* ---------- Подписка PRO ---------- */
+
+  function renderPaywall() {
+    if (!plan) return;
+    var btn = $("subBtn");
+    if (plan.is_premium) {
+      var days = Math.max(1, Math.ceil((plan.premium_until - Date.now() / 1000) / 86400));
+      $("planTitle").textContent = "PRO активен";
+      $("planDesc").textContent = "Осталось " + days + " дн. Подписка не автопродлевается — продли, когда закончится.";
+      btn.hidden = true;
+      $("subHint").textContent = "Спасибо, что поддерживаешь проект.";
+    } else {
+      if (plan.premium_until) {
+        $("planTitle").textContent = "Пробный период закончился";
+        $("planDesc").textContent = "Дневник, вода, тренировки и вес остаются бесплатными. ИИ-функции — в PRO.";
+      } else {
+        $("planTitle").textContent = "Fitness Coach PRO";
+        $("planDesc").textContent = "ИИ-тренер, калории по фото и описанию. Первые 7 дней бесплатно, дальше — по подписке.";
+      }
+      btn.hidden = false;
+      btn.textContent = "Подключить PRO — " + plan.price_stars + " Stars / 30 дней";
+      $("subHint").textContent = "Оплата через Telegram Stars. Счёт придёт в чат с ботом.";
+    }
+  }
+
+  $("subBtn").addEventListener("click", function () {
+    var btn = $("subBtn");
+    btn.disabled = true;
+    api("/subscribe", {})
+      .then(function () {
+        haptic(true);
+        toast("Счёт отправлен в чат с ботом — оплати там");
+      })
+      .catch(function (e) { toast(e.message); })
+      .finally(function () { btn.disabled = false; });
   });
 
   /* ---------- Инициализация ---------- */
 
   function showApp() {
     $("loading").hidden = true;
+    $("agreement").hidden = true;
     $("onboarding").hidden = true;
     $("app").hidden = false;
     $("todayDate").textContent = new Date().toLocaleDateString("ru-RU", {
@@ -569,13 +662,44 @@
     obShow(0);
   }
 
+  function showAgreement() {
+    $("loading").hidden = true;
+    $("agreement").hidden = false;
+  }
+
+  $("agreeBtn").addEventListener("click", function () {
+    var btn = $("agreeBtn");
+    btn.disabled = true;
+    api("/agree", {})
+      .then(function (r) {
+        plan = r.plan;
+        haptic(true);
+        $("agreement").hidden = true;
+        if (state && state.profile) {
+          showApp();
+        } else {
+          showOnboarding();
+        }
+      })
+      .catch(function (e) {
+        btn.disabled = false;
+        toast(e.message);
+      });
+  });
+
   api("/state", {})
     .then(function (r) {
-      if (r && r.profile) {
-        state = r;
-        showApp();
+      plan = (r && r.plan) || null;
+      if (plan && plan.agreed) {
+        if (r && r.profile) {
+          state = r;
+          showApp();
+        } else {
+          showOnboarding();
+        }
       } else {
-        showOnboarding();
+        if (r && r.profile) pendingState = r;
+        showAgreement();
       }
     })
     .catch(function (e) {
