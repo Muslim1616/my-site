@@ -593,7 +593,10 @@ def build_app() -> web.Application:
         async def serve_index(_: web.Request) -> web.FileResponse:
             return web.FileResponse(index_file)
 
-        app.router.add_get("/app", serve_index)
+        async def redirect_app(_: web.Request) -> web.HTTPFound:
+            raise web.HTTPFound("/app/")
+
+        app.router.add_get("/app", redirect_app)
         app.router.add_get("/app/", serve_index)
         app.router.add_static("/app/", static_dir)
     app.router.add_post(WEBHOOK_PATH, handle_webhook)
