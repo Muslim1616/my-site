@@ -1,9 +1,9 @@
-/* Fitness Coach — мини-приложение v2 */
+/* Fitness Coach — мини-приложение v3 */
 (function () {
   "use strict";
 
   var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-  if (tg) { tg.expand(); tg.setBackgroundColor && tg.setBackgroundColor("#0a0d14"); }
+  if (tg) { tg.expand(); tg.setBackgroundColor && tg.setBackgroundColor("#0e1013"); }
 
   var initData = tg ? tg.initData : "";
   var $ = function (id) { return document.getElementById(id); };
@@ -111,22 +111,22 @@
   ];
 
   var FOODS = [
-    { n: "🥚 2 яйца", kcal: 155, p: 13, f: 11, c: 1 },
-    { n: "🍗 Куриная грудка 150 г", kcal: 248, p: 46, f: 5, c: 0 },
-    { n: "🍚 Тарелка риса", kcal: 300, p: 6, f: 1, c: 66 },
-    { n: "🥣 Овсянка на молоке", kcal: 220, p: 8, f: 6, c: 32 },
-    { n: "🍌 Банан", kcal: 105, p: 1, f: 0, c: 27 },
-    { n: "🥤 Протеиновый коктейль", kcal: 130, p: 25, f: 2, c: 4 },
-    { n: "🍎 Яблоко", kcal: 80, p: 0, f: 0, c: 20 },
-    { n: "🍞 2 куска хлеба", kcal: 160, p: 5, f: 2, c: 30 },
-    { n: "🧀 Сыр 30 г", kcal: 110, p: 7, f: 9, c: 0 },
-    { n: "🥩 Говядина 150 г", kcal: 310, p: 39, f: 17, c: 0 },
-    { n: "🐟 Лосось 150 г", kcal: 310, p: 34, f: 19, c: 0 },
-    { n: "🥗 Салат овощной", kcal: 90, p: 2, f: 5, c: 9 },
-    { n: "🍝 Тарелка пасты", kcal: 380, p: 12, f: 6, c: 68 },
-    { n: "🥔 Картошка 200 г", kcal: 160, p: 4, f: 0, c: 36 },
-    { n: "🥛 Стакан молока", kcal: 120, p: 8, f: 5, c: 11 },
-    { n: "🍫 Шоколадка 40 г", kcal: 210, p: 3, f: 12, c: 24 }
+    { n: "2 яйца", kcal: 155, p: 13, f: 11, c: 1 },
+    { n: "Куриная грудка 150 г", kcal: 248, p: 46, f: 5, c: 0 },
+    { n: "Тарелка риса", kcal: 300, p: 6, f: 1, c: 66 },
+    { n: "Овсянка на молоке", kcal: 220, p: 8, f: 6, c: 32 },
+    { n: "Банан", kcal: 105, p: 1, f: 0, c: 27 },
+    { n: "Протеиновый коктейль", kcal: 130, p: 25, f: 2, c: 4 },
+    { n: "Яблоко", kcal: 80, p: 0, f: 0, c: 20 },
+    { n: "2 куска хлеба", kcal: 160, p: 5, f: 2, c: 30 },
+    { n: "Сыр 30 г", kcal: 110, p: 7, f: 9, c: 0 },
+    { n: "Говядина 150 г", kcal: 310, p: 39, f: 17, c: 0 },
+    { n: "Лосось 150 г", kcal: 310, p: 34, f: 19, c: 0 },
+    { n: "Салат овощной", kcal: 90, p: 2, f: 5, c: 9 },
+    { n: "Тарелка пасты", kcal: 380, p: 12, f: 6, c: 68 },
+    { n: "Картошка 200 г", kcal: 160, p: 4, f: 0, c: 36 },
+    { n: "Стакан молока", kcal: 120, p: 8, f: 5, c: 11 },
+    { n: "Шоколадка 40 г", kcal: 210, p: 3, f: 12, c: 24 }
   ];
 
   /* ---------- Рендер ---------- */
@@ -139,7 +139,7 @@
     var ratio = Math.min(1, td.kcal / t.kcal);
     var C = 2 * Math.PI * 52;
     $("ringKcal").style.strokeDashoffset = C * (1 - ratio);
-    if (ratio >= 1) $("ringKcal").style.stroke = "#ff6b81";
+    if (ratio >= 1) $("ringKcal").style.stroke = "#c96a72";
 
     $("protGoal").textContent = t.protein; $("protNow").textContent = td.protein;
     $("fatGoal").textContent = t.fat; $("fatNow").textContent = td.fat;
@@ -157,7 +157,7 @@
           Math.round(m.kcal) + ' ккал</span></div>';
       }).join("");
     }
-    $("streakBadge").textContent = "🔥 " + (state.streak || 0);
+    $("streakBadge").textContent = "Стрик " + (state.streak || 0);
   }
 
   function renderWorkouts() {
@@ -167,7 +167,7 @@
         '<div class="tags"><span class="tag">' + esc(w.level) + '</span>' +
         '<span class="tag g2">' + esc(w.equip) + '</span></div>' +
         '<b>' + esc(w.name) + '</b>' +
-        '<div class="meta">⏱ ' + esc(w.time) + ' · ' + w.exercises.length + ' упражнений</div>' +
+        '<div class="meta">' + esc(w.time) + ' · ' + w.exercises.length + ' упражнений</div>' +
         '</div>';
     }).join("");
     box.querySelectorAll("[data-wo]").forEach(function (el) {
@@ -196,8 +196,8 @@
         '<div class="card-title">' + esc(w.name) + ' <span class="hint">(' + doneCount + "/" + w.exercises.length + ')</span></div>' +
         '<div id="exWrap">' + items + "</div>" +
         '<div class="timer-big" id="restTimer"></div>' +
-        '<button class="btn ghost wide" id="btnRest" style="margin-top:6px">⏱ Отдых 60 сек</button>' +
-        '<button class="btn primary wide" id="btnFinish"' + (doneCount ? "" : " disabled") + ">✅ Завершить тренировку</button>" +
+        '<button class="btn ghost wide" id="btnRest" style="margin-top:6px">Отдых 60 сек</button>' +
+        '<button class="btn primary wide" id="btnFinish"' + (doneCount ? "" : " disabled") + ">Завершить тренировку</button>" +
         '<button class="btn ghost wide" id="btnBack" style="margin-top:8px">← Назад</button>' +
         "</div>";
 
@@ -219,7 +219,7 @@
             state.streak = r.streak;
             state.workout_days = r.workout_days;
             haptic(true);
-            toast("💪 Тренировка записана! Стрик: " + r.streak);
+            toast("Тренировка записана. Стрик: " + r.streak);
             closePlayer();
             renderHome();
             renderProgress();
@@ -238,7 +238,7 @@
         if (restLeft <= 0) {
           stopTimer();
           haptic(true);
-          if (el) el.textContent = "Погнали! 💪";
+          if (el) el.textContent = "Погнали";
         }
       }, 1000);
     }
@@ -254,7 +254,7 @@
     var ws = state.weights.slice().reverse();
     var svg = $("weightChart");
     if (ws.length < 2) {
-      svg.innerHTML = '<text x="160" y="75" fill="#8a93a8" font-size="12" text-anchor="middle">Запиши вес минимум 2 раза — появится график</text>';
+      svg.innerHTML = '<text x="160" y="75" fill="#8b8f98" font-size="12" text-anchor="middle">Запиши вес минимум 2 раза — появится график</text>';
       $("weightStats").innerHTML = "";
     } else {
       var vals = ws.map(function (w) { return w.kg; });
@@ -266,13 +266,10 @@
         return x.toFixed(1) + "," + y.toFixed(1);
       });
       svg.innerHTML =
-        '<defs><linearGradient id="gradLine" x1="0" y1="0" x2="1" y2="0">' +
-        '<stop offset="0%" stop-color="#7c5cff"/><stop offset="100%" stop-color="#00d2a0"/>' +
-        '</linearGradient></defs>' +
-        '<polyline points="' + pts.join(" ") + '" fill="none" stroke="url(#gradLine)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<polyline points="' + pts.join(" ") + '" fill="none" stroke="#a9aeb8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
         pts.map(function (p) {
           var xy = p.split(",");
-          return '<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="3.5" fill="#7c5cff"/>';
+          return '<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="3.5" fill="#6e7683"/>';
         }).join("");
       var diff = (vals[vals.length - 1] - vals[0]).toFixed(1);
       $("weightStats").innerHTML =
@@ -290,7 +287,7 @@
       cells += '<div class="cell' + (days.has(dd) ? " on" : "") + '"></div>';
     }
     heat.innerHTML = cells;
-    $("streakInfo").textContent = "🔥 Стрик: " + (state.streak || 0) + " дн. Зелёный квадрат = была тренировка.";
+    $("streakInfo").textContent = "Стрик: " + (state.streak || 0) + " дн. Серый квадрат — была тренировка.";
     if (state.profile) {
       var p = state.profile, t = state.targets;
       var goalName = { lose: "похудение", keep: "поддержание", gain: "набор массы" }[p.goal] || p.goal;
@@ -313,7 +310,7 @@
           .then(function (r) {
             state.today = r.today;
             haptic(true);
-            toast("✅ " + f.n + " добавлено");
+            toast(f.n + " — добавлено");
             renderHome();
           })
           .catch(function (e) { toast(e.message); });
@@ -357,7 +354,7 @@
     $("obBack").hidden = step === 0;
     $("obProg").style.width = ((step + 1) / OB_STEPS * 100) + "%";
     $("obCount").textContent = (step + 1) + " / " + OB_STEPS;
-    $("obNext").textContent = step === OB_STEPS - 1 ? "🚀 Погнали!" : "Далее";
+    $("obNext").textContent = step === OB_STEPS - 1 ? "Погнали" : "Далее";
   }
 
   function segSelect(id, key, cast) {
@@ -407,7 +404,7 @@
         .catch(function (e) {
           toast(e.message);
           btn.disabled = false;
-          btn.textContent = "🚀 Погнали!";
+          btn.textContent = "Погнали";
         });
     } else {
       obStep++;
@@ -454,7 +451,7 @@
       .then(function (r) {
         state.today = r.today;
         $("aiDesc").value = "";
-        toast("✅ " + r.meal.name + ": " + Math.round(r.meal.kcal) + " ккал");
+        toast(r.meal.name + ": " + Math.round(r.meal.kcal) + " ккал");
         renderHome();
       })
       .catch(function (e) { toast(e.message, 3000); })
@@ -471,7 +468,7 @@
     api("/meal_photo", fd, true)
       .then(function (r) {
         state.today = r.today;
-        toast("✅ " + r.meal.name + ": " + Math.round(r.meal.kcal) + " ккал");
+        toast(r.meal.name + ": " + Math.round(r.meal.kcal) + " ккал");
         renderHome();
       })
       .catch(function (e) { toast(e.message, 3000); });
@@ -491,7 +488,7 @@
         state.today = r.today;
         ["mName", "mKcal", "mProt", "mFat", "mCarb"].forEach(function (id) { $(id).value = ""; });
         haptic(true);
-        toast("✅ Добавлено");
+        toast("Добавлено");
         renderHome();
       })
       .catch(function (e) { toast(e.message); });
@@ -544,7 +541,7 @@
         if (p) p.weight = kg;
         haptic(true);
         $("wInput").value = "";
-        toast("✅ Вес записан");
+        toast("Вес записан");
         renderProgress();
       })
       .catch(function (e) { toast(e.message); });
@@ -583,7 +580,7 @@
     })
     .catch(function (e) {
       $("loading").innerHTML =
-        '<div class="logo-big">🔒</div><p class="hint" style="text-align:center;max-width:280px">' +
+        '<div class="logo-mark">FC</div><p class="hint" style="text-align:center;max-width:280px">' +
         "Открой приложение через бота в Telegram (кнопка «Открыть приложение»).<br><br>" +
         esc(e.message) + "</p>";
     });
