@@ -588,6 +588,13 @@ def build_app() -> web.Application:
     app.router.add_get("/health", lambda r: web.Response(text="ok"))
     static_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webapp")
     if os.path.isdir(static_dir):
+        index_file = os.path.join(static_dir, "index.html")
+
+        async def serve_index(_: web.Request) -> web.FileResponse:
+            return web.FileResponse(index_file)
+
+        app.router.add_get("/app", serve_index)
+        app.router.add_get("/app/", serve_index)
         app.router.add_static("/app/", static_dir)
     app.router.add_post(WEBHOOK_PATH, handle_webhook)
     return app
