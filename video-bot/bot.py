@@ -95,12 +95,26 @@ def menu_kb() -> InlineKeyboardMarkup:
 def action_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton("⚡ Сделать клип · 30 сек", callback_data="quick:auto")],
-            [InlineKeyboardButton("🎯 Лучший момент · 30 сек", callback_data="quick:best")],
-            [InlineKeyboardButton("✂️ Нарезать кусками по 30 сек", callback_data="chunks")],
-            [InlineKeyboardButton("✍️ Указать время самому", callback_data="custom")],
+            [InlineKeyboardButton("⚡ Быстрый клип · 30 сек", callback_data="quick:auto")],
+            [InlineKeyboardButton("🎯 ИИ выберет лучший момент", callback_data="quick:best")],
+            [InlineKeyboardButton("🔇 Запикать мат", callback_data="quick:beep")],
+            [InlineKeyboardButton("🎥 Вебка сверху · 30 сек", callback_data="quick:webcam")],
+            [InlineKeyboardButton("✂️ Кусками по 30 сек", callback_data="chunks")],
+            [InlineKeyboardButton("✍️ Своё время и формат", callback_data="custom")],
         ]
     )
+
+
+ACTION_LEGEND = (
+    "<b>Что делает каждая кнопка:</b>\n"
+    "⚡ — быстрый вертикальный клип на 30 сек\n"
+    "🎯 — ИИ сам найдёт самый интересный момент\n"
+    "🔇 — уберёт мат из звука (запикает)\n"
+    "🎥 — вебка сверху + игра снизу, как у стримеров в TikTok\n"
+    "✂️ — нарежет видео кусками по 30 сек\n"
+    "✍️ — задашь время и формат сам\n\n"
+    "🚫 Реклама YouTube вырезается сама в клипах по ссылке (/clip)"
+)
 
 
 format_kb = InlineKeyboardMarkup(
@@ -317,18 +331,113 @@ async def gemini_best_moment(src: str, duration: float):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def cut_video(src: str, dst: str, start: int, end: int, mode: str = "normal") -> None:
-    subprocess.run(
-        [
-            ffmpeg_bin(), "-y", "-ss", str(start), "-to", str(end),
-            "-i", src,
-            "-filter_complex", FILTERS[mode],
-            "-map", "[v]", "-map", "0:a?",
-            "-c:v", "libx264", "-preset", "veryfast",
-            "-c:a", "aac", "-movflags", "+faststart", dst,
-        ],
-        capture_output=True, timeout=600, check=True,
-    )
+VOSK_MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip"
+MODEL_BASE = Path(os.environ.get("VOSK_MODEL_DIR", "/tmp/vosk-model"))
+_vosk_model = None
+
+SWEAR_ROOTS = (
+    "хуй", "хуе", "хуё", "хуи", "пизд", "бля", "еба", "ёба", "еби", "ебу",
+    "сука", "суки", "мудак", "мудил", "гандон", "гондон", "заеб", "уёб", "уеб",
+)
+
+
+def get_vosk_model():
+    global _vosk_model
+    if _vosk_model is not None:
+        return _vosk_model
+    try:
+        from vosk import Model
+        target = MODEL_BASE / "model"
+        if not target.exists():
+            import urllib.request
+            import zipfile
+            MODEL_BASE.mkdir(parents=True, exist_ok=True)
+            zpath = MODEL_BASE / "model.zip"
+            if not zpath.exists():
+                urllib.request.urlretrieve(VOSK_MODEL_URL, zpath)
+            with zipfile.ZipFile(zpath) as z:
+                z.extractall(MODEL_BASE)
+            inner = next(
+                p for p in MODEL_BASE.iterdir()
+                if p.is_dir() and p.name.startswith("vosk-model")
+            )
+            inner.rename(target)
+        _vosk_model = Model(str(target))
+    except Exception:
+        logger.exception("vosk init failed")
+        _vosk_model = False
+    return _vosk_model
+
+
+def extract_words(result_json: str) -> list[tuple[str, float, float]]:
+    try:
+        data = json.loads(result_json)
+        return [
+            (w["word"].strip(".,!?\"'«»-"), float(w["start"]), float(w["end"]))
+            for w in data.get("result", [])
+        ]
+    except Exception:
+        return []
+
+
+def transcribe_words(wav_path: str):
+    try:
+        import wave
+        from vosk import KaldiRecognizer, SetLogLevel
+        SetLogLevel(-1)
+        model = get_vosk_model()
+        if not model:
+            return None
+        wf = wave.open(wav_path, "rb")
+        rec = KaldiRecognizer(model, 16000)
+        rec.SetWords(True)
+        words: list[tuple[str, float, float]] = []
+        while True:
+            data = wf.readframes(8000)
+            if len(data) == 0:
+                break
+            if rec.AcceptWaveform(data):
+                words += extract_words(rec.Result())
+        words += extract_words(rec.FinalResult())
+        return words
+    except Exception:
+        logger.exception("transcription failed")
+        return None
+
+
+def find_swear_ranges(words, limit_sec: float) -> list[tuple[float, float]]:
+    ranges = []
+    for word, start, end in words:
+        low = word.lower()
+        if any(low.startswith(root) for root in SWEAR_ROOTS):
+            ranges.append((max(0.0, start - 0.15), min(end + 0.2, limit_sec)))
+    merged = []
+    for a, b in sorted(ranges):
+        if merged and a <= merged[-1][1] + 0.05:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+        else:
+            merged.append((a, b))
+    return merged
+
+
+def build_af(ranges) -> str:
+    expr = "+".join(f"between(t,{a:.2f},{b:.2f})" for a, b in ranges)
+    return f"volume=enable='{expr}':volume=0"
+
+
+def cut_video(src: str, dst: str, start: int, end: int, mode: str = "normal",
+              af: str = None) -> None:
+    cmd = [
+        ffmpeg_bin(), "-y", "-ss", str(start), "-to", str(end),
+        "-i", src,
+        "-filter_complex", FILTERS[mode],
+        "-map", "[v]", "-map", "0:a?",
+        "-c:v", "libx264", "-preset", "veryfast",
+    ]
+    if af:
+        cmd += ["-af", af]
+    cmd += ["-c:a", "aac", "-movflags", "+faststart", dst]
+    subprocess.run(cmd, capture_output=True, timeout=600, check=True)
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -415,7 +524,8 @@ async def received_video(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     except Exception:
         context.user_data["media_duration"] = 0
     await msg.reply_text(
-        "Видео получено! Выбери одной кнопкой 👇",
+        f"<b>Видео получено!</b> Выбери одной кнопкой 👇\n\n{ACTION_LEGEND}",
+        parse_mode=ParseMode.HTML,
         reply_markup=action_kb(),
     )
     return WAIT_ACTION
@@ -618,6 +728,86 @@ async def got_end(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         reply_markup=format_kb,
     )
     return WAIT_FORMAT
+
+
+async def pick_webcam(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    await query.answer()
+    start, end = quick_range(context, "first")
+    await query.edit_message_text("Делаю клип с вебкой сверху… ⏳")
+    await process_clip(update, context, "webcam", start, end)
+    return ConversationHandler.END
+
+
+async def pick_beep(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    await query.answer()
+    await query.edit_message_text("Слушаю видео и ищу мат… 🔇 Это займёт минуту")
+    await process_beep(update, context)
+    return ConversationHandler.END
+
+
+async def process_beep(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    msg = update.effective_message
+    user = get_user(update.effective_user.id)
+    limit = clip_limit(user)
+    await context.bot.send_chat_action(update.effective_chat.id, ChatAction.UPLOAD_VIDEO)
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        src = tmp / "input.mp4"
+        tg_file = await context.bot.get_file(context.user_data["media_file_id"])
+        await tg_file.download_to_drive(str(src))
+        duration, width, height = await asyncio.to_thread(probe_media, str(src))
+        end = min(int(duration), limit) if duration else limit
+        wav = tmp / "audio.wav"
+        await asyncio.to_thread(
+            subprocess.run,
+            [ffmpeg_bin(), "-y", "-i", str(src), "-ar", "16000", "-ac", "1",
+             "-vn", "-f", "wav", str(wav)],
+            capture_output=True, timeout=300,
+        )
+        words = await asyncio.to_thread(transcribe_words, str(wav))
+        if words is None:
+            await msg.reply_text(
+                "Модуль распознавания речи сейчас недоступен 😔 Попробуй позже.",
+                reply_markup=menu_kb(),
+            )
+            return
+        ranges = await asyncio.to_thread(find_swear_ranges, words, float(end))
+        mode = "fill" if height > width else "vertical"
+        dst = tmp / "clip.mp4"
+        af = build_af(ranges) if ranges else None
+        await asyncio.to_thread(cut_video, str(src), str(dst), 0, end, mode, af)
+        if dst.stat().st_size > MAX_OUTPUT_BYTES:
+            await msg.reply_text(
+                "Клип получился больше 45 МБ. Возьми видео покороче.",
+                reply_markup=menu_kb(),
+            )
+            return
+        note = f"🔇 Запикан мат: {len(ranges)} момент(ов)" if ranges else "🔇 Мата не нашёл — но клип готов"
+        with open(dst, "rb") as f:
+            await msg.reply_video(
+                video=f,
+                caption=f"{note} · {fmt_time(0)}–{fmt_time(end)} ({end} сек)",
+                reply_markup=menu_kb(),
+            )
+        if ADMIN_CHAT_ID:
+            try:
+                u = update.effective_user
+                await context.bot.send_message(
+                    ADMIN_CHAT_ID,
+                    f"🔇 @{u.username or u.id} — запикано {len(ranges)} мат(ов)",
+                )
+            except Exception:
+                pass
+    except Exception:
+        logger.exception("beep failed")
+        await msg.reply_text(
+            "Не получилось обработать видео 😔 Попробуй другой файл.",
+            reply_markup=menu_kb(),
+        )
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 async def pick_chunks(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -893,6 +1083,8 @@ def main() -> None:
             WAIT_ACTION: [
                 CallbackQueryHandler(pick_quick, pattern=r"^quick:auto$"),
                 CallbackQueryHandler(pick_best, pattern=r"^quick:best$"),
+                CallbackQueryHandler(pick_beep, pattern=r"^quick:beep$"),
+                CallbackQueryHandler(pick_webcam, pattern=r"^quick:webcam$"),
                 CallbackQueryHandler(pick_chunks, pattern=r"^chunks$"),
                 CallbackQueryHandler(pick_custom, pattern=r"^custom$"),
             ],
