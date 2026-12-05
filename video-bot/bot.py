@@ -1,5 +1,4 @@
 import os
-import io
 import re
 import shutil
 import logging
@@ -48,34 +47,6 @@ def ffmpeg_bin() -> str:
     return FFMPEG
 
 
-MAIN_TEXT = (
-    "<b>КлипМейкер</b> — нарезка видео и стримов в Telegram.\n\n"
-    "🎬 <b>Своё видео</b> — пришлите видео, затем укажите отрезок\n"
-    "🔗 <b>Ссылка</b> — <code>/clip https://… 00:30 00:50</code> нарежет с VOD/стрима\n\n"
-    f"Бесплатно: клипы до {FREE_CLIP_SECONDS} сек. "
-    f"⭐ Премиум: до {PREMIUM_CLIP_SECONDS} сек за {PREMIUM_PRICE_STARS} Stars / 30 дней.\n\n"
-    "Пришлите видео или используйте /clip."
-)
-
-main_kb = InlineKeyboardMarkup(
-    [
-        [InlineKeyboardButton("Как нарезать", callback_data="help")],
-        [InlineKeyboardButton("⭐ Премиум", callback_data="premium")],
-    ]
-)
-
-premium_kb = InlineKeyboardMarkup(
-    [
-        [InlineKeyboardButton(
-            f"Оплатить {PREMIUM_PRICE_STARS} Stars — 30 дней",
-            callback_data="premium:buy")],
-        [InlineKeyboardButton("В меню", callback_data="menu")],
-    ]
-)
-
-AWAIT_RANGE = 0
-AWAIT_MODE = 1
-
 VF_NORMAL = "[0:v]scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p[v]"
 VF_VERTICAL = (
     "[0:v]split=2[bg][fg];"
@@ -93,13 +64,42 @@ VF_WEBCAM = (
 )
 FILTERS = {"normal": VF_NORMAL, "vertical": VF_VERTICAL, "webcam": VF_WEBCAM}
 
-mode_kb = InlineKeyboardMarkup(
+MODE_LABELS = {
+    "vertical": "📱 Вертикальный 9:16",
+    "webcam": "🎥 Вебка сверху",
+    "normal": "▶️ Без изменений",
+}
+
+
+def menu_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("🎬 Нарезать клип", callback_data="flow:cut")],
+            [InlineKeyboardButton("✨ Монтаж целого видео", callback_data="flow:montage")],
+            [InlineKeyboardButton("🔗 Клип по ссылке", callback_data="flow:url")],
+            [InlineKeyboardButton("⭐ Премиум", callback_data="premium")],
+            [InlineKeyboardButton("❓ Как пользоваться", callback_data="help")],
+        ]
+    )
+
+
+cut_mode_kb = InlineKeyboardMarkup(
     [
-        [InlineKeyboardButton("▶️ Обычное (как есть)", callback_data="mode:normal")],
-        [InlineKeyboardButton("📱 Вертикальное 9:16", callback_data="mode:vertical")],
-        [InlineKeyboardButton("🎥 Вебка сверху + экран снизу", callback_data="mode:webcam")],
+        [InlineKeyboardButton("📱 Вертикальный (9:16, для TikTok)", callback_data="cmode:vertical")],
+        [InlineKeyboardButton("🎥 Вебка сверху + игра снизу", callback_data="cmode:webcam")],
+        [InlineKeyboardButton("▶️ Как есть (просто нарезать)", callback_data="cmode:normal")],
     ]
 )
+
+mont_mode_kb = InlineKeyboardMarkup(
+    [
+        [InlineKeyboardButton("📱 Сделать вертикальным (9:16)", callback_data="mmode:vertical")],
+        [InlineKeyboardButton("🎥 Вебка сверху + экран снизу", callback_data="mmode:webcam")],
+        [InlineKeyboardButton("🔧 Починить картинку (если серое)", callback_data="mmode:normal")],
+    ]
+)
+
+WAIT_START, WAIT_END, WAIT_CUT_MODE, WAIT_MONT_MODE = 0, 1, 2, 3
 
 
 def db() -> sqlite3.Connection:
@@ -152,6 +152,20 @@ def clip_limit(user: sqlite3.Row) -> int:
     return PREMIUM_CLIP_SECONDS if is_premium(user) else FREE_CLIP_SECONDS
 
 
+def parse_user_time(s: str) -> int:
+    s = s.strip().lower().replace("секунд", "").replace("сек", "").replace("с", "")
+    s = s.strip().replace(" ", "")
+    if re.fullmatch(r"\d{1,4}", s):
+        return int(s)
+    if re.fullmatch(r"\d{1,2}:\d{1,2}(:\d{1,2})?", s):
+        parts = [int(p) for p in s.split(":")]
+        while len(parts) < 3:
+            parts.insert(0, 0)
+        h, m, sec = parts
+        return h * 3600 + m * 60 + sec
+    raise ValueError(f"bad time: {s!r}")
+
+
 def parse_time(s: str) -> int:
     s = s.strip()
     if not re.fullmatch(r"\d{1,2}(:\d{1,2}){0,2}", s):
@@ -169,20 +183,6 @@ def fmt_time(seconds: int) -> str:
     h, rem = divmod(seconds, 3600)
     m, s = divmod(rem, 60)
     return f"{h:d}:{m:02d}:{s:02d}" if h else f"{m:d}:{s:02d}"
-
-
-def parse_range(text: str) -> tuple[int, int]:
-    norm = text.strip().lower().replace("—", "-").replace("–", "-")
-    norm = re.sub(r"^(от|с)\s+", "", norm)
-    norm = re.sub(r"\s+(до|по)\s+", "-", norm)
-    norm = norm.replace("до", "-")
-    parts = [p.strip() for p in re.split(r"[\s\-]+", norm) if p.strip()]
-    if len(parts) != 2:
-        raise ValueError("expected start and end")
-    start, end = parse_time(parts[0]), parse_time(parts[1])
-    if start >= end:
-        raise ValueError("start >= end")
-    return start, end
 
 
 def probe_duration(path: str) -> float:
@@ -213,8 +213,12 @@ def cut_video(src: str, dst: str, start: int, end: int, mode: str = "normal") ->
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     u = update.effective_user
     get_user(u.id, u.username or "")
+    context.user_data.pop("flow", None)
     await update.effective_message.reply_text(
-        MAIN_TEXT, parse_mode=ParseMode.HTML, reply_markup=main_kb
+        "🎬 <b>КлипМейкер</b>\n\n"
+        "Выбери, что сделать — или просто пришли видео, и я помогу по шагам.",
+        parse_mode=ParseMode.HTML,
+        reply_markup=menu_kb(),
     )
 
 
@@ -222,80 +226,160 @@ async def menu(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     await query.answer()
     await query.edit_message_text(
-        MAIN_TEXT, parse_mode=ParseMode.HTML, reply_markup=main_kb
+        "🎬 <b>КлипМейкер</b>\n\n"
+        "Выбери, что сделать — или просто пришли видео, и я помогу по шагам.",
+        parse_mode=ParseMode.HTML,
+        reply_markup=menu_kb(),
     )
 
 
-async def help_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def choose_flow(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    await query.answer()
+    flow = query.data.split(":", 1)[1]
+    context.user_data["flow"] = flow
+    if flow == "cut":
+        await query.edit_message_text(
+            "🎬 <b>Нарезка клипа</b>\n\n"
+            "1️⃣ Пришли видеофайл (до 20 МБ)\n"
+            "2️⃣ Я спрошу: с какой и по какую секунду — просто напиши числа\n"
+            "3️⃣ Выбери формат кнопкой\n\n"
+            "Пришли видео 👇",
+            parse_mode=ParseMode.HTML,
+        )
+    elif flow == "montage":
+        await query.edit_message_text(
+            "✨ <b>Монтаж целого видео</b>\n\n"
+            "Нарезать не нужно — пришли видео целиком, и я:\n"
+            "📱 сделаю его вертикальным (9:16) для TikTok\n"
+            "🎥 или сделаю вебку сверху, экран снизу\n"
+            "🔧 или починю серую картинку\n\n"
+            "Пришли видео 👇",
+            parse_mode=ParseMode.HTML,
+        )
+    elif flow == "url":
+        await query.edit_message_text(
+            "🔗 <b>Клип по ссылке</b>\n\n"
+            "Отправь команду:\n"
+            "<code>/clip https://… 1:10 1:30</code>\n\n"
+            "Добавь в конец <code>9:16</code> — вертикальный клип,\n"
+            "<code>вебка</code> — вебка сверху.",
+            parse_mode=ParseMode.HTML,
+        )
+
+
+async def help_screen(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     await query.answer()
     await query.edit_message_text(
-        "<b>Как нарезать</b>\n\n"
-        "1. Пришлите видеофайл (до 20 МБ) прямо в чат\n"
-        "2. Бот спросит отрезок — ответьте в формате:\n"
-        "   <code>00:30 00:50</code> или <code>0:30-0:50</code>\n"
-        "3. Получите готовый клип\n\n"
-        "<b>Ссылки на видео/стримы:</b>\n"
-        "<code>/clip https://… 1:10 1:30</code>\n"
-        "<code>/clip https://… 1:10 1:30 9:16</code> — вертикальный клип\n"
-        "<code>/clip https://… 1:10 1:30 вебка</code> — вебка сверху, экран снизу\n\n"
-        "<b>Монтаж:</b> после отправки видео и отрезка выбери формат:\n"
-        "обычный, 9:16 с размытым фоном или вебка сверху.\n\n"
+        "❓ <b>Как пользоваться</b>\n\n"
+        "<b>Нарезка:</b> «Нарезать клип» → пришли видео → напиши, с какой секунды "
+        "начать (например <code>30</code>) → до какой (например <code>50</code>) → "
+        "выбери формат кнопкой.\n\n"
+        "<b>Монтаж:</b> «Монтаж целого видео» → пришли видео → выбери, что сделать.\n\n"
+        "<b>По ссылке:</b> <code>/clip https://… 1:10 1:30</code>\n\n"
+        "<b>Форматы:</b>\n"
+        "📱 9:16 — видео в центре, размытый фон (TikTok/Shorts)\n"
+        "🎥 Вебка сверху — для записей стримов, где вебка вверху\n"
+        "🔧 Починить — если картинка была серой\n\n"
         f"Лимит: {FREE_CLIP_SECONDS} сек (премиум — {PREMIUM_CLIP_SECONDS} сек). "
-        "Нарезайте только тот контент, на который у вас есть права.",
+        "Нарезайте только контент, на который у вас есть права.",
         parse_mode=ParseMode.HTML,
-        reply_markup=main_kb,
+        reply_markup=menu_kb(),
     )
 
 
 async def received_video(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     msg = update.message
-    media = msg.video or msg.video_note or (msg.document if msg.document and msg.document.mime_type and msg.document.mime_type.startswith("video/") else None)
+    media = msg.video or msg.video_note or (
+        msg.document if msg.document and msg.document.mime_type
+        and msg.document.mime_type.startswith("video/") else None
+    )
     if media is None:
-        await msg.reply_text("Пришлите видеофайл.")
+        await msg.reply_text("Пришли видеофайл 🎬")
         return ConversationHandler.END
     user = get_user(update.effective_user.id)
+    limit = clip_limit(user)
     context.user_data["media_file_id"] = media.file_id
     context.user_data["media_name"] = getattr(media, "file_name", None) or "video.mp4"
-    limit = clip_limit(user)
+    flow = context.user_data.get("flow", "cut")
+    try:
+        duration = int(media.duration or 0)
+    except Exception:
+        duration = 0
+    dur_note = f"\nДлина видео: {fmt_time(duration)}." if duration else ""
+    if flow == "montage":
+        await msg.reply_text(
+            f"Видео получено.{dur_note}\n\nЧто сделать? Выбирай кнопкой 👇",
+            reply_markup=mont_mode_kb,
+        )
+        return WAIT_MONT_MODE
+    context.user_data.pop("start", None)
+    context.user_data.pop("end", None)
     await msg.reply_text(
-        f"Видео получено. Какой отрезок вырезать (максимум {limit} сек)?\n"
-        f"Формат: <code>00:30 00:50</code>",
+        f"Видео получено.{dur_note}\n\n"
+        f"<b>С какой секунды начать?</b>\n"
+        f"Напиши просто число, например <code>30</code> (или <code>1:30</code> — полторы минуты).",
         parse_mode=ParseMode.HTML,
     )
-    return AWAIT_RANGE
+    return WAIT_START
 
 
-async def do_cut_from_upload(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def got_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    try:
+        start = parse_user_time(update.message.text)
+    except ValueError:
+        await update.message.reply_text(
+            "Напиши просто число секунд, например <code>30</code>",
+            parse_mode=ParseMode.HTML,
+        )
+        return WAIT_START
+    context.user_data["start"] = start
+    await update.message.reply_text(
+        "<b>До какой секунды нарезать?</b>\nНапиши число, например <code>50</code>",
+        parse_mode=ParseMode.HTML,
+    )
+    return WAIT_END
+
+
+async def got_end(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     user = get_user(update.effective_user.id)
     limit = clip_limit(user)
     try:
-        start, end = parse_range(update.message.text)
+        end = parse_user_time(update.message.text)
     except ValueError:
         await update.message.reply_text(
-            f"Не понял отрезок. Формат: <code>00:30 00:50</code>",
+            "Напиши просто число секунд, например <code>50</code>",
             parse_mode=ParseMode.HTML,
         )
-        return AWAIT_RANGE
+        return WAIT_END
+    start = context.user_data.get("start", 0)
+    if end <= start:
+        await update.message.reply_text(
+            f"Конец должен быть позже начала ({start} сек). Напиши ещё раз.",
+        )
+        return WAIT_END
     if end - start > limit:
         await update.message.reply_text(
-            f"Отрезок длиннее лимита ({limit} сек). Оформите премиум или сократите отрезок.",
-            reply_markup=main_kb,
+            f"Отрезок длиннее лимита ({limit} сек). "
+            "Оформи премиум ⭐ или укажи меньший отрезок.",
+            reply_markup=menu_kb(),
         )
         return ConversationHandler.END
-    context.user_data["start"] = start
     context.user_data["end"] = end
     await update.message.reply_text(
-        "Какой формат клипа сделать?", reply_markup=mode_kb
+        f"Отрезок: {fmt_time(start)} → {fmt_time(end)} ({end - start} сек).\n\n"
+        "<b>Какой формат сделать?</b> 👇",
+        parse_mode=ParseMode.HTML,
+        reply_markup=cut_mode_kb,
     )
-    return AWAIT_MODE
+    return WAIT_CUT_MODE
 
 
-async def process_cut(update: Update, context: ContextTypes.DEFAULT_TYPE, mode: str) -> None:
+async def process_video(update: Update, context: ContextTypes.DEFAULT_TYPE, mode: str,
+                        start: int, end: int) -> None:
     chat = update.effective_chat
     msg = update.effective_message
-    start = context.user_data["start"]
-    end = context.user_data["end"]
     await context.bot.send_chat_action(chat.id, ChatAction.UPLOAD_VIDEO)
     tmp = Path(tempfile.mkdtemp())
     try:
@@ -312,47 +396,68 @@ async def process_cut(update: Update, context: ContextTypes.DEFAULT_TYPE, mode: 
         size = dst.stat().st_size
         if size > MAX_OUTPUT_BYTES:
             await msg.reply_text(
-                "Клип получился больше 45 МБ. Сократите отрезок.",
-                reply_markup=main_kb,
+                "Клип получился больше 45 МБ. Возьми отрезок покороче.",
+                reply_markup=menu_kb(),
             )
             return
         with open(dst, "rb") as f:
             await msg.reply_video(
                 video=f,
-                caption=f"Клип {fmt_time(start)}–{fmt_time(end)} ({end - start} сек)",
-                reply_markup=main_kb,
+                caption=f"🎬 {fmt_time(start)}–{fmt_time(end)} ({end - start} сек) · {MODE_LABELS[mode]}",
+                reply_markup=menu_kb(),
             )
         if ADMIN_CHAT_ID:
             try:
                 u = update.effective_user
                 await context.bot.send_message(
                     ADMIN_CHAT_ID,
-                    f"🎬 Нарезка: @{u.username or u.id} — {end - start} сек ({mode})",
+                    f"🎬 @{u.username or u.id} — {end - start} сек ({mode})",
                 )
             except Exception:
                 pass
     except Exception:
-        logger.exception("cut failed")
+        logger.exception("process failed")
         await msg.reply_text(
-            "Не удалось обработать видео. Проверьте формат (лучше всего MP4).",
-            reply_markup=main_kb,
+            "Не получилось обработать видео 😔 Попробуй другой файл (лучше MP4).",
+            reply_markup=menu_kb(),
         )
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-async def pick_mode(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def pick_cut_mode(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     await query.answer()
     mode = query.data.split(":", 1)[1]
     if mode not in FILTERS:
         return ConversationHandler.END
-    await process_cut(update, context, mode)
+    start = context.user_data.get("start", 0)
+    end = context.user_data.get("end", 0)
+    if end <= start:
+        await query.edit_message_text("Сессия сбросилась. Начни заново: /start")
+        return ConversationHandler.END
+    await query.edit_message_text(f"Делаю: {MODE_LABELS[mode]}… ⏳")
+    await process_video(update, context, mode, start, end)
+    return ConversationHandler.END
+
+
+async def pick_mont_mode(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    await query.answer()
+    mode = query.data.split(":", 1)[1]
+    if mode not in FILTERS:
+        return ConversationHandler.END
+    user = get_user(query.from_user.id)
+    limit = clip_limit(user)
+    await query.edit_message_text(f"Делаю: {MODE_LABELS[mode]}… ⏳")
+    await process_video(update, context, mode, 0, 10 ** 9)
     return ConversationHandler.END
 
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    await update.effective_message.reply_text("Отменено.", reply_markup=main_kb)
+    await update.effective_message.reply_text(
+        "Ок, начнём заново. Выбери действие:", reply_markup=menu_kb()
+    )
     return ConversationHandler.END
 
 
@@ -361,7 +466,8 @@ async def clip_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     if len(args) < 3:
         await update.effective_message.reply_text(
             "Формат: <code>/clip &lt;ссылка&gt; &lt;начало&gt; &lt;конец&gt;</code>\n"
-            "Пример: <code>/clip https://… 1:10 1:30</code>",
+            "Пример: <code>/clip https://… 1:10 1:30</code>\n\n"
+            "Добавь в конец <code>9:16</code> или <code>вебка</code> для вертикального клипа.",
             parse_mode=ParseMode.HTML,
         )
         return
@@ -380,11 +486,13 @@ async def clip_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     try:
         start, end = parse_time(start_s), parse_time(end_s)
     except ValueError:
-        await update.effective_message.reply_text("Не понял время. Пример: <code>1:10 1:30</code>", parse_mode=ParseMode.HTML)
+        await update.effective_message.reply_text(
+            "Не понял время. Пример: <code>1:10 1:30</code>", parse_mode=ParseMode.HTML
+        )
         return
     if end - start > limit:
         await update.effective_message.reply_text(
-            f"Отрезок длиннее лимита ({limit} сек).", reply_markup=main_kb
+            f"Отрезок длиннее лимита ({limit} сек).", reply_markup=menu_kb()
         )
         return
 
@@ -423,31 +531,31 @@ async def clip_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             await update.effective_message.reply_text(
                 "Не удалось скачать видео по ссылке. Поддерживаются не все сайты; "
                 "попробуйте другое видео или пришлите файл напрямую.",
-                reply_markup=main_kb,
+                reply_markup=menu_kb(),
             )
             return
-        size = dst.stat().st_size
         if mode != "normal":
+            await update.effective_message.reply_text("Форматирую под выбранный вид…")
             await asyncio.to_thread(
                 cut_video, str(dst), str(tmp / "fmt.mp4"), 0, 10 ** 9, mode
             )
             tmp.joinpath("fmt.mp4").replace(dst)
-            size = dst.stat().st_size
+        size = dst.stat().st_size
         if size > MAX_OUTPUT_BYTES:
             await update.effective_message.reply_text(
-                "Клип больше 45 МБ — сократите отрезок.", reply_markup=main_kb
+                "Клип больше 45 МБ — сократите отрезок.", reply_markup=menu_kb()
             )
             return
         with open(dst, "rb") as f:
             await update.effective_message.reply_video(
                 video=f,
                 caption=f"Клип {fmt_time(start)}–{fmt_time(end)} ({end - start} сек)",
-                reply_markup=main_kb,
+                reply_markup=menu_kb(),
             )
     except Exception:
         logger.exception("clip from url failed")
         await update.effective_message.reply_text(
-            "Ошибка при обработке ссылки. Попробуйте позже.", reply_markup=main_kb
+            "Ошибка при обработке ссылки. Попробуйте позже.", reply_markup=menu_kb()
         )
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -460,27 +568,27 @@ async def premium(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if is_premium(user):
         await query.edit_message_text(
             f"Премиум активен до {user['premium_until'][:10]}.",
-            reply_markup=main_kb,
+            reply_markup=menu_kb(),
         )
         return
     await query.edit_message_text(
         f"<b>Премиум — {PREMIUM_PRICE_STARS} Stars / 30 дней</b>\n\n"
-        f"— клипы до {PREMIUM_CLIP_SECONDS} сек (вместо {FREE_CLIP_SECONDS})\n"
-        f"— поддержка проекта\n\nОплата через Telegram Stars.",
+        f"— клипы и монтаж до {PREMIUM_CLIP_SECONDS} сек (вместо {FREE_CLIP_SECONDS})\n"
+        "— поддержка проекта\n\nОплата через Telegram Stars.",
         parse_mode=ParseMode.HTML,
-        reply_markup=premium_kb,
+        reply_markup=InlineKeyboardMarkup(
+            [[InlineKeyboardButton(
+                f"Оплатить {PREMIUM_PRICE_STARS} Stars — 30 дней",
+                callback_data="premium:buy")]]
+        ),
     )
 
 
 async def buy_premium(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await query_buy(update, context)
-
-
-async def query_buy(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.callback_query.answer()
     await update.callback_query.message.reply_invoice(
         title="Премиум на 30 дней",
-        description=f"Клипы до {PREMIUM_CLIP_SECONDS} секунд",
+        description=f"Клипы и монтаж до {PREMIUM_CLIP_SECONDS} секунд",
         payload="premium_30d",
         provider_token="",
         currency="XTR",
@@ -511,8 +619,8 @@ async def successful_payment(update: Update, context: ContextTypes.DEFAULT_TYPE)
             "UPDATE users SET premium_until = ? WHERE user_id = ?", (until, user_id)
         )
     await update.effective_message.reply_text(
-        f"Премиум активирован до {until[:10]}. Лимит клипов: {PREMIUM_CLIP_SECONDS} сек.",
-        reply_markup=main_kb,
+        f"⭐ Премиум активирован до {until[:10]}. Лимит: {PREMIUM_CLIP_SECONDS} сек.",
+        reply_markup=menu_kb(),
     )
 
 
@@ -520,14 +628,16 @@ def main() -> None:
     init_db()
     app = Application.builder().token(BOT_TOKEN).build()
 
-    upload_conv = ConversationHandler(
+    video_conv = ConversationHandler(
         entry_points=[MessageHandler(
             filters.VIDEO | filters.VIDEO_NOTE | filters.Document.VIDEO,
             received_video,
         )],
         states={
-            AWAIT_RANGE: [MessageHandler(filters.TEXT & ~filters.COMMAND, do_cut_from_upload)],
-            AWAIT_MODE: [CallbackQueryHandler(pick_mode, pattern=r"^mode:(normal|vertical|webcam)$")],
+            WAIT_START: [MessageHandler(filters.TEXT & ~filters.COMMAND, got_start)],
+            WAIT_END: [MessageHandler(filters.TEXT & ~filters.COMMAND, got_end)],
+            WAIT_CUT_MODE: [CallbackQueryHandler(pick_cut_mode, pattern=r"^cmode:")],
+            WAIT_MONT_MODE: [CallbackQueryHandler(pick_mont_mode, pattern=r"^mmode:")],
         },
         fallbacks=[CommandHandler("start", start)],
         per_message=False,
@@ -536,11 +646,12 @@ def main() -> None:
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("clip", clip_command))
     app.add_handler(CallbackQueryHandler(menu, pattern=r"^menu$"))
-    app.add_handler(CallbackQueryHandler(help_text, pattern=r"^help$"))
+    app.add_handler(CallbackQueryHandler(choose_flow, pattern=r"^flow:(cut|montage|url)$"))
+    app.add_handler(CallbackQueryHandler(help_screen, pattern=r"^help$"))
     app.add_handler(CallbackQueryHandler(premium, pattern=r"^premium$"))
     app.add_handler(CallbackQueryHandler(buy_premium, pattern=r"^premium:buy$"))
     app.add_handler(PreCheckoutQueryHandler(precheckout))
-    app.add_handler(upload_conv)
+    app.add_handler(video_conv)
     app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, successful_payment))
 
     render_url = os.environ.get("RENDER_EXTERNAL_URL")
