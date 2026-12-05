@@ -3,15 +3,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Муслим — ИИ-специалист | Услуги</title>
-  <meta name="description" content="Услуги: логотипы, Telegram-боты, сайты, монтаж видео, работа с ИИ и многое другое.">
+  <title>Муслим — ИИ-специалист | Услуги и цены</title>
+  <meta name="description" content="Услуги: Telegram-боты, сайты и лендинги, логотипы и фирменный стиль, монтаж видео, автоматизация на ИИ, консультации. Бесплатная оценка проекта.">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" href="assets/avatar.jpg">
 </head>
 <body>
+  <div class="topbar">
+    <div class="container topbar-inner">
+      <span>Свободен для новых проектов</span>
+      <a href="https://t.me/manager_qx" target="_blank" rel="noopener">Telegram — @manager_qx</a>
+    </div>
+  </div>
+
   <header class="header">
     <div class="container header-inner">
-      <a class="logo" href="index.html">Муслим<span>.</span></a>
+      <a class="brand" href="index.html">
+        <span class="monogram">М</span>
+        <span class="brand-name">Муслим<span class="brand-role">ИИ-специалист</span></span>
+      </a>
       <nav class="nav">
         <a href="index.html">Главная</a>
         <a href="services.html" class="active">Услуги</a>
@@ -22,67 +35,234 @@
   </header>
 
   <main>
+    <section class="section hero" style="padding-bottom:72px;">
+      <div class="container">
+        <span class="kicker">Услуги</span>
+        <h1>Что я делаю</h1>
+        <p class="hero-sub">Полный цикл работ по каждому направлению. Точная стоимость зависит от задачи — напишите мне, и я бесплатно оценю проект до начала работы.</p>
+        <div class="hero-actions">
+          <a class="btn btn-accent" href="https://t.me/manager_qx" target="_blank" rel="noopener">Получить оценку</a>
+          <a class="btn btn-outline" href="#pricing">Смотреть цены</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="border-top:1px solid var(--line);">
+      <div class="container">
+        <div class="grid grid-3">
+          <article class="card reveal">
+            <span class="card-index">01</span>
+            <h3>Telegram-боты</h3>
+            <p>Бот под ваши задачи: приём заявок и оплат, витрина услуг, рассылки, запись клиентов, автоматизация ответов. Подключаю к вашим процессам и обучаю пользоваться.</p>
+            <span class="meta">Срок — <span>от 2 дней</span></span>
+          </article>
+          <article class="card reveal">
+            <span class="card-index">02</span>
+            <h3>Сайты и лендинги</h3>
+            <p>Сайт-визитка, лендинг или многостраничный сайт. Современный строгий дизайн, адаптация под телефоны, подключение домена и размещение в интернете под ключ.</p>
+            <span class="meta">Срок — <span>от 3 дней</span></span>
+          </article>
+          <article class="card reveal">
+            <span class="card-index">03</span>
+            <h3>Логотипы и фирменный стиль</h3>
+            <p>Несколько концепций на выбор, доработка выбранного варианта, финальные файлы во всех нужных форматах: для соцсетей, печати и сайта.</p>
+            <span class="meta">Срок — <span>от 1 дня</span></span>
+          </article>
+          <article class="card reveal">
+            <span class="card-index">04</span>
+            <h3>Монтаж видео</h3>
+            <p>Ролики для TikTok, Shorts, Reels и YouTube: нарезка, субтитры, музыка, переходы, титры. Горизонтальный и вертикальный формат.</p>
+            <span class="meta">Срок — <span>от 1 дня</span></span>
+          </article>
+          <article class="card reveal">
+            <span class="card-index">05</span>
+            <h3>Автоматизация на ИИ</h3>
+            <p>Встраиваю нейросети в работу: автоматические ответы клиентам, генерация контента, обработка документов и таблиц, персональные ассистенты.</p>
+            <span class="meta">Срок — <span>по задаче</span></span>
+          </article>
+          <article class="card reveal">
+            <span class="card-index">06</span>
+            <h3>Консультации</h3>
+            <p>Разберём задачу, подберём инструменты и составлю план: что автоматизировать, что заказать, что можно сделать бесплатно. Оказываю поддержку после внедрения.</p>
+            <span class="meta">Формат — <span>Telegram / звонок</span></span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="pricing">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">Стоимость</span>
+          <h2>Ориентировочные цены</h2>
+          <p>Точную цену назову после обсуждения задачи — оценка бесплатная и ни к чему не обязывает.</p>
+        </div>
+        <div class="table-wrap reveal">
+          <table class="price">
+            <thead>
+              <tr>
+                <th>Услуга</th>
+                <th>Что входит</th>
+                <th>Стоимость</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Логотип</td>
+                <td>2–3 концепции, правки, файлы для веба и печати</td>
+                <td>по договорённости</td>
+              </tr>
+              <tr>
+                <td>Telegram-бот</td>
+                <td>Разработка, настройка, подключение, инструкция</td>
+                <td>по договорённости</td>
+              </tr>
+              <tr>
+                <td>Сайт-визитка / лендинг</td>
+                <td>Дизайн, вёрстка, адаптив, размещение в интернете</td>
+                <td>по договорённости</td>
+              </tr>
+              <tr>
+                <td>Монтаж видео</td>
+                <td>Нарезка, субтитры, звук, эффекты — за ролик</td>
+                <td>по договорённости</td>
+              </tr>
+              <tr>
+                <td>Автоматизация на ИИ</td>
+                <td>Анализ процесса, внедрение, поддержка</td>
+                <td>по договорённости</td>
+              </tr>
+              <tr>
+                <td>Консультация</td>
+                <td>Разбор задачи, план действий, рекомендации</td>
+                <td>первая — бесплатно</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="reveal" style="margin-top:20px; font-size:0.9rem;">Правки в рамках согласованного задания входят в стоимость и отдельно не оплачиваются.</p>
+      </div>
+    </section>
+
     <section class="section">
       <div class="container">
-        <div class="section-head">
-          <h2>Услуги</h2>
-          <p>Что я могу сделать для вас. Цены обсуждаются индивидуально — зависит от объёма и сроков.</p>
+        <div class="section-head reveal">
+          <span class="kicker">Процесс</span>
+          <h2>Этапы работы над заказом</h2>
+        </div>
+        <div class="steps reveal">
+          <div class="step">
+            <span class="step-num">ШАГ 01</span>
+            <h3>Заявка</h3>
+            <p>Пишете в Telegram, описываете задачу своими словами.</p>
+          </div>
+          <div class="step">
+            <span class="step-num">ШАГ 02</span>
+            <h3>Оценка</h3>
+            <p>Уточняем детали, фиксируем цену, сроки и объём работ.</p>
+          </div>
+          <div class="step">
+            <span class="step-num">ШАГ 03</span>
+            <h3>Работа</h3>
+            <p>Выполняю проект и показываю прогресс по этапам.</p>
+          </div>
+          <div class="step">
+            <span class="step-num">ШАГ 04</span>
+            <h3>Сдача</h3>
+            <p>Вносим правки, передаю результат и остаюсь на связи.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">Гарантии</span>
+          <h2>Что вы получаете, работая со мной</h2>
         </div>
         <div class="grid grid-3">
-          <div class="card">
-            <span class="icon">◆</span>
-            <h3>Логотип</h3>
-            <p>Разработка логотипа и фирменного стиля: несколько вариантов на выбор, правки, готовые файлы для печати и веба.</p>
-            <span class="price">Цена по договорённости</span>
+          <div class="card reveal">
+            <span class="card-index">01</span>
+            <h3>Фиксированная цена</h3>
+            <p>Стоимость согласовывается до начала работ и не меняется, если не меняется задача.</p>
           </div>
-          <div class="card">
-            <span class="icon">⌁</span>
-            <h3>Telegram-бот</h3>
-            <p>Бот под ваши задачи: приём заявок, витрина услуг, рассылки, автоматизация общения с клиентами.</p>
-            <span class="price">Цена по договорённости</span>
+          <div class="card reveal">
+            <span class="card-index">02</span>
+            <h3>Правки включены</h3>
+            <p>Довожу работу до результата, который вас устраивает, без доплат за мелкие доработки.</p>
           </div>
-          <div class="card">
-            <span class="icon">▣</span>
-            <h3>Сайт</h3>
-            <p>Сайт-визитка или лендинг: современный дизайн, адаптация под телефоны, размещение в интернете.</p>
-            <span class="price">Цена по договорённости</span>
+          <div class="card reveal">
+            <span class="card-index">03</span>
+            <h3>Соблюдение сроков</h3>
+            <p>Называю реалистичные сроки и соблюдаю их. О задержке предупреждаю заранее.</p>
           </div>
-          <div class="card">
-            <span class="icon">✂</span>
-            <h3>Монтаж видео</h3>
-            <p>Монтаж роликов для соцсетей и YouTube: нарезка, субтитры, музыка, эффекты.</p>
-            <span class="price">Цена по договорённости</span>
+          <div class="card reveal">
+            <span class="card-index">04</span>
+            <h3>Понятная коммуникация</h3>
+            <p>Объясняю всё простым языком и всегда на связи в Telegram.</p>
           </div>
-          <div class="card">
-            <span class="icon">✦</span>
-            <h3>Работа с ИИ</h3>
-            <p>Помощь с нейросетями: генерация контента и изображений, автоматизация процессов, консультации.</p>
-            <span class="price">Цена по договорённости</span>
+          <div class="card reveal">
+            <span class="card-index">05</span>
+            <h3>Сопровождение</h3>
+            <p>После сдачи помогаю с вопросами по результату и при необходимости дорабатываю.</p>
           </div>
-          <div class="card">
-            <span class="icon">＋</span>
-            <h3>И многое другое</h3>
-            <p>Не нашли свою задачу в списке? Напишите — обсудим, скорее всего, я смогу помочь.</p>
-            <a class="price" href="https://t.me/manager_qx" target="_blank" rel="noopener">Задать вопрос →</a>
+          <div class="card reveal">
+            <span class="card-index">06</span>
+            <h3>Конфиденциальность</h3>
+            <p>Ваши материалы и информация о проекте не передаются третьим лицам.</p>
           </div>
         </div>
       </div>
     </section>
 
     <section class="cta">
-      <div class="container">
-        <h2>Хотите заказать?</h2>
-        <p>Напишите в Telegram, опишите задачу — предложу решение и точную стоимость.</p>
-        <a class="btn btn-accent" href="https://t.me/manager_qx" target="_blank" rel="noopener">Написать в Telegram</a>
+      <div class="container cta-inner">
+        <div>
+          <h2>Не нашли свою задачу в списке?</h2>
+          <p>Напишите в Telegram, что нужно сделать, — скажу, смогу ли помочь, и как это лучше решить.</p>
+        </div>
+        <div>
+          <a class="btn btn-accent" href="https://t.me/manager_qx" target="_blank" rel="noopener">Написать в Telegram</a>
+          <a class="btn btn-outline" href="contacts.html">Контакты</a>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <div class="container footer-inner">
-      <p>© 2025 Муслим — ИИ-специалист</p>
-      <p><a href="https://t.me/manager_qx" target="_blank" rel="noopener">Telegram: @manager_qx</a></p>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="brand" href="index.html" style="margin-bottom:18px;">
+            <span class="monogram">М</span>
+            <span class="brand-name">Муслим<span class="brand-role">ИИ-специалист</span></span>
+          </a>
+          <p class="footer-desc">Разработка Telegram-ботов, сайтов, логотипов и монтаж видео. Практическое применение ИИ для бизнеса и частных задач.</p>
+        </div>
+        <div>
+          <h4>Разделы</h4>
+          <ul>
+            <li><a href="index.html">Главная</a></li>
+            <li><a href="services.html">Услуги</a></li>
+            <li><a href="portfolio.html">Портфолио</a></li>
+            <li><a href="contacts.html">Контакты</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Связь</h4>
+          <ul>
+            <li><a href="https://t.me/manager_qx" target="_blank" rel="noopener">Telegram — @manager_qx</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© <span data-year>2025</span> Муслим — ИИ-специалист</p>
+        <p>Работаю удалённо по всему миру</p>
+      </div>
     </div>
   </footer>
+
+  <script src="js/main.js"></script>
 </body>
 </html>
