@@ -8,6 +8,7 @@ import sqlite3
 import string
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 import qrcode
@@ -43,46 +44,44 @@ FREE_REMINDER_LIMIT = 5
 PREMIUM_REMINDER_LIMIT = 50
 
 MAIN_TEXT = (
-    "👋 <b>Привет! Это Мультибот</b>\n\n"
-    "Всё полезное — в одном месте:\n\n"
-    "🕐 <b>Напоминания</b> — вовремя не даст забыть\n"
-    "💱 <b>Курсы валют</b> — ЦБ РФ + конвертер\n"
-    "🌤 <b>Погода</b> — любой город мира\n"
-    "🔳 <b>QR-коды</b> — из любой ссылки или текста\n"
-    "🧮 <b>Калькулятор</b> — быстрые вычисления\n"
-    "🔑 <b>Пароли</b> — надёжные и мгновенно\n\n"
-    "⭐ <b>Премиум</b> — до 50 напоминаний вместо 5.\n\n"
-    "Выбирайте инструмент кнопкой 👇"
+    "<b>Мультибот</b> — набор практичных инструментов.\n\n"
+    "— <b>Напоминания</b>: до 5 одновременно (50 с премиум)\n"
+    "— <b>Курсы валют</b>: ЦБ РФ, конвертер сумм\n"
+    "— <b>Погода</b>: текущая и на день, любой город\n"
+    "— <b>QR-коды</b>: из ссылки или текста\n"
+    "— <b>Калькулятор</b>: арифметика со скобками\n"
+    "— <b>Пароли</b>: 12–24 символа, криптостойкие\n\n"
+    "Выберите раздел на кнопках ниже."
 )
 
 main_kb = InlineKeyboardMarkup(
     [
         [
-            InlineKeyboardButton("🕐 Напоминания", callback_data="tools:rem"),
-            InlineKeyboardButton("💱 Валюты", callback_data="tools:rates"),
+            InlineKeyboardButton("Напоминания", callback_data="tools:rem"),
+            InlineKeyboardButton("Валюты", callback_data="tools:rates"),
         ],
         [
-            InlineKeyboardButton("🌤 Погода", callback_data="tools:weather"),
-            InlineKeyboardButton("🧮 Калькулятор", callback_data="tools:calc"),
+            InlineKeyboardButton("Погода", callback_data="tools:weather"),
+            InlineKeyboardButton("Калькулятор", callback_data="tools:calc"),
         ],
         [
-            InlineKeyboardButton("🔳 QR-код", callback_data="tools:qr"),
-            InlineKeyboardButton("🔑 Пароль", callback_data="tools:pass"),
+            InlineKeyboardButton("QR-код", callback_data="tools:qr"),
+            InlineKeyboardButton("Пароль", callback_data="tools:pass"),
         ],
-        [InlineKeyboardButton("⭐ Премиум", callback_data="tools:premium")],
+        [InlineKeyboardButton("Премиум", callback_data="tools:premium")],
     ]
 )
 
 back_kb = InlineKeyboardMarkup(
-    [[InlineKeyboardButton("⬅️ В меню", callback_data="tools:menu")]]
+    [[InlineKeyboardButton("В меню", callback_data="tools:menu")]]
 )
 
 rem_kb = InlineKeyboardMarkup(
     [
-        [InlineKeyboardButton("➕ Новое напоминание", callback_data="rem:new")],
-        [InlineKeyboardButton("📋 Мои напоминания", callback_data="rem:list")],
-        [InlineKeyboardButton("🌍 Часовой пояс", callback_data="rem:tz")],
-        [InlineKeyboardButton("⬅️ В меню", callback_data="tools:menu")],
+        [InlineKeyboardButton("Добавить напоминание", callback_data="rem:new")],
+        [InlineKeyboardButton("Мои напоминания", callback_data="rem:list")],
+        [InlineKeyboardButton("Часовой пояс", callback_data="rem:tz")],
+        [InlineKeyboardButton("В меню", callback_data="tools:menu")],
     ]
 )
 
@@ -91,7 +90,7 @@ password_kb = InlineKeyboardMarkup(
         [InlineKeyboardButton("12 символов", callback_data="pass:12")],
         [InlineKeyboardButton("16 символов", callback_data="pass:16")],
         [InlineKeyboardButton("24 символа", callback_data="pass:24")],
-        [InlineKeyboardButton("⬅️ В меню", callback_data="tools:menu")],
+        [InlineKeyboardButton("В меню", callback_data="tools:menu")],
     ]
 )
 
@@ -99,11 +98,11 @@ premium_kb = InlineKeyboardMarkup(
     [
         [
             InlineKeyboardButton(
-                f"⭐ Оплатить {PREMIUM_PRICE_STARS} Stars / 30 дней",
+                f"Оплатить {PREMIUM_PRICE_STARS} Stars — 30 дней",
                 callback_data="premium:buy",
             )
         ],
-        [InlineKeyboardButton("⬅️ В меню", callback_data="tools:menu")],
+        [InlineKeyboardButton("В меню", callback_data="tools:menu")],
     ]
 )
 
@@ -113,6 +112,8 @@ CURRENCY_ALIASES = {
     "cny": "CNY", "юань": "CNY", "юаней": "CNY",
     "gbp": "GBP", "фунт": "GBP",
 }
+
+RUB_WORDS = ("rub", "rur", "руб", "рублей", "рубля")
 
 
 def db() -> sqlite3.Connection:
@@ -175,13 +176,20 @@ def reminder_limit(user: sqlite3.Row) -> int:
     return PREMIUM_REMINDER_LIMIT if is_premium(user) else FREE_REMINDER_LIMIT
 
 
-async def send_menu(update_or_query, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if hasattr(update_or_query, "message") and update_or_query.message:
-        try:
-            await update_or_query.message.delete()
-        except Exception:
-            pass
-    chat_id = update_or_query.effective_chat.id if hasattr(update_or_query, "effective_chat") else update_or_query.from_user.id
+async def show(query, context: ContextTypes.DEFAULT_TYPE, text: str,
+               reply_markup: InlineKeyboardMarkup | None = None) -> None:
+    """Replace current message with a new text message (works for any message type)."""
+    chat_id = query.message.chat_id
+    try:
+        await query.message.delete()
+    except Exception:
+        pass
+    await context.bot.send_message(
+        chat_id, text, parse_mode=ParseMode.HTML, reply_markup=reply_markup
+    )
+
+
+async def send_menu_photo(chat_id: int, context: ContextTypes.DEFAULT_TYPE) -> None:
     with open(ASSETS / "banner.png", "rb") as f:
         await context.bot.send_photo(
             chat_id, photo=f, caption=MAIN_TEXT,
@@ -192,17 +200,17 @@ async def send_menu(update_or_query, context: ContextTypes.DEFAULT_TYPE) -> None
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     u = update.effective_user
     get_user(u.id, u.username or "")
-    with open(ASSETS / "banner.png", "rb") as f:
-        await update.effective_message.reply_photo(
-            photo=f, caption=MAIN_TEXT,
-            parse_mode=ParseMode.HTML, reply_markup=main_kb,
-        )
+    await send_menu_photo(update.effective_chat.id, context)
 
 
 async def menu(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     await query.answer()
-    await send_menu(query, context)
+    try:
+        await query.message.delete()
+    except Exception:
+        pass
+    await send_menu_photo(query.message.chat_id, context)
 
 
 OPS = {
@@ -226,11 +234,11 @@ def safe_eval(expr: str) -> float:
         if isinstance(node, ast.BinOp) and type(node.op) in OPS:
             left, right = _ev(node.left), _ev(node.right)
             if isinstance(node.op, ast.Pow) and abs(right) > 100:
-                raise ValueError("Слишком большая степень")
+                raise ValueError("exponent too large")
             return OPS[type(node.op)](left, right)
         if isinstance(node, ast.UnaryOp) and type(node.op) in OPS:
             return OPS[type(node.op)](_ev(node.operand))
-        raise ValueError("Недопустимое выражение")
+        raise ValueError("invalid expression")
 
     result = _ev(ast.parse(expr, mode="eval"))
     if isinstance(result, float) and result == int(result) and abs(result) < 1e15:
@@ -258,109 +266,122 @@ def rub_rate(data: dict, code: str) -> float:
     return v["Value"] / v["Nominal"]
 
 
+def fmt_num(x) -> str:
+    s = f"{x:,.2f}" if isinstance(x, float) else f"{x:,}"
+    return s.replace(",", " ")
+
+
+def rates_text(data: dict) -> str:
+    return (
+        "<b>Курсы валют ЦБ РФ</b>\n\n"
+        f"Доллар США — {fmt_num(rub_rate(data, 'USD'))} руб\n"
+        f"Евро — {fmt_num(rub_rate(data, 'EUR'))} руб\n"
+        f"Юань — {fmt_num(rub_rate(data, 'CNY'))} руб\n"
+        f"Фунт стерлингов — {fmt_num(rub_rate(data, 'GBP'))} руб\n\n"
+        f"Данные на {data['Date'][:10]}.\n"
+        "Перевод суммы: напишите, например, <code>100 usd</code> "
+        "или <code>5000 руб в eur</code>."
+    )
+
+
 async def rates_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     try:
         data = await fetch_rates()
     except Exception:
         await update.effective_message.reply_text(
-            "Не удалось загрузить курсы. Попробуйте позже.", reply_markup=back_kb
+            "Курсы временно недоступны. Повторите позже.", reply_markup=back_kb
         )
         return
-    fmt = lambda c: f"{rub_rate(data, c):,.2f}".replace(",", " ")
     await update.effective_message.reply_text(
-        "💱 <b>Курсы валют ЦБ РФ</b>\n\n"
-        f"🇺🇸 USD — {fmt('USD')} ₽\n"
-        f"🇪🇺 EUR — {fmt('EUR')} ₽\n"
-        f"🇨🇳 CNY — {fmt('CNY')} ₽\n"
-        f"🇬🇧 GBP — {fmt('GBP')} ₽\n\n"
-        f"📅 На {data['Date'][:10]}\n\n"
-        "💡 Перевести сумму: напишите <code>100 usd</code> или <code>5000 руб в eur</code>",
-        parse_mode=ParseMode.HTML,
-        reply_markup=back_kb,
+        rates_text(data), parse_mode=ParseMode.HTML, reply_markup=back_kb
     )
+
+
+async def convert_amount(amount: float, code: str) -> str:
+    data = await fetch_rates()
+    if code in RUB_WORDS:
+        lines = [f"<b>{fmt_num(amount)} руб</b> — это:"]
+        for c in ("USD", "EUR", "CNY", "GBP"):
+            lines.append(f"— {fmt_num(round(amount / rub_rate(data, c), 2))} {c}")
+        return "\n".join(lines)
+    rub = amount * rub_rate(data, code)
+    return f"<b>{fmt_num(amount)} {code}</b> = {fmt_num(round(rub, 2))} руб"
 
 
 async def convert_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not context.args:
         await update.effective_message.reply_text(
-            "Формат: <code>/conv 100 usd</code> или <code>/conv 5000 rub в eur</code>",
+            "Формат: <code>/conv 100 usd</code> или <code>/conv 5000 руб в eur</code>",
             parse_mode=ParseMode.HTML,
         )
         return
-    raw = " ".join(context.args).lower().replace("в", " ").replace("to", " ").split()
     try:
-        amount = float(raw[0].replace(",", "."))
-        code = raw[1].strip("₽$€")
-    except (IndexError, ValueError):
-        await update.effective_message.reply_text("Не понял. Пример: <code>/conv 100 usd</code>", parse_mode=ParseMode.HTML)
+        result = await parse_convert(" ".join(context.args))
+    except ValueError:
+        await update.effective_message.reply_text(
+            "Не удалось разобрать запрос. Пример: <code>/conv 100 usd</code>",
+            parse_mode=ParseMode.HTML,
+        )
         return
+    await update.effective_message.reply_text(result, parse_mode=ParseMode.HTML, reply_markup=back_kb)
+
+
+async def parse_convert(raw: str) -> str:
+    parts = raw.lower().replace(" в ", " ").replace(" to ", " ").split()
+    amount = float(parts[0].replace(",", "."))
+    code = parts[1].strip("₽$€")
     code = CURRENCY_ALIASES.get(code, code.upper())
-    try:
-        data = await fetch_rates()
-    except Exception:
-        await update.effective_message.reply_text("Курсы временно недоступны.")
-        return
-    if code in ("rub", "руб", "рублей", "rur"):
-        codes = [c for c in ("USD", "EUR", "CNY", "GBP") if c != code]
-        lines = [f"{amount:,.0f} ₽ =\n".replace(",", " ")]
-        for c in codes:
-            lines.append(f"• {amount / rub_rate(data, c):,.2f} {c}".replace(",", " "))
-        await update.effective_message.reply_text("\n".join(lines), reply_markup=back_kb)
-        return
-    if code not in ("USD", "EUR", "CNY", "GBP"):
-        await update.effective_message.reply_text(
-            "Поддерживаю: usd, eur, cny, gbp, rub."
+    if code not in ("USD", "EUR", "CNY", "GBP") + RUB_WORDS:
+        raise ValueError("unsupported currency")
+    return await convert_amount(amount, code)
+
+
+async def weather_text_for(city: str) -> str:
+    async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+        resp = await client.get(
+            f"https://wttr.in/{quote(city)}",
+            params={"format": "j1", "lang": "ru"},
+            headers={"User-Agent": "curl/8.0"},
         )
-        return
-    rub = amount * rub_rate(data, code)
-    await update.effective_message.reply_text(
-        f"{amount:,.2f} {code} = {rub:,.2f} ₽".replace(",", " "),
-        reply_markup=back_kb,
+        resp.raise_for_status()
+        data = resp.json()
+    cur = data["current_condition"][0]
+    ru_desc = cur.get("lang_ru") or [{}]
+    desc = ru_desc[0].get("value") if ru_desc and ru_desc[0].get("value") else cur["weatherDesc"][0]["value"]
+    today = data["weather"][0]
+    return (
+        f"<b>Погода — {city.title()}</b>\n\n"
+        f"Температура: {cur['temp_C']}°C "
+        f"(ощущается как {cur['FeelsLikeC']}°C)\n"
+        f"Состояние: {desc}\n"
+        f"Влажность: {cur['humidity']}%\n"
+        f"Ветер: {cur['windspeedKmph']} км/ч\n\n"
+        f"В течение дня: {today['mintempC']}…{today['maxtempC']}°C"
     )
-
-
-async def weather_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not context.args:
-        await update.effective_message.reply_text(
-            "Укажите город: <code>/weather Москва</code> или нажмите «🌤 Погода» и напишите город.",
-            parse_mode=ParseMode.HTML,
-        )
-        return
-    await send_weather(update, context, " ".join(context.args))
 
 
 async def send_weather(update: Update, context: ContextTypes.DEFAULT_TYPE, city: str) -> None:
     city = city.strip()[:60]
     try:
-        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
-            from urllib.parse import quote
-            resp = await client.get(
-                f"https://wttr.in/{quote(city)}",
-                params={"format": "j1", "lang": "ru"},
-                headers={"User-Agent": "curl/8.0"},
-            )
-            resp.raise_for_status()
-            data = resp.json()
-        cur = data["current_condition"][0]
-        desc = cur.get("lang_ru", [{}])
-        desc = desc[0].get("value") if desc else cur["weatherDesc"][0]["value"]
-        today = data["weather"][0]
-        msg = (
-            f"🌤 <b>Погода: {city.title()}</b>\n\n"
-            f"🌡 Температура: {cur['temp_C']}°C (ощущается как {cur['FeelsLikeC']}°C)\n"
-            f"☁️ {desc}\n"
-            f"💧 Влажность: {cur['humidity']}%\n"
-            f"💨 Ветер: {cur['windspeedKmph']} км/ч\n\n"
-            f"📊 Сегодня: {today['mintempC']}°C … {today['maxtempC']}°C"
-        )
-        target = update.effective_message
-        await target.reply_text(msg, parse_mode=ParseMode.HTML, reply_markup=back_kb)
+        text = await weather_text_for(city)
     except Exception:
         await update.effective_message.reply_text(
-            "Не нашёл такой город 😕 Попробуйте написать иначе, например: <code>/weather Москва</code>",
+            "Город не найден. Уточните название, например: <code>/weather Москва</code>",
             parse_mode=ParseMode.HTML,
             reply_markup=back_kb,
         )
+        return
+    await update.effective_message.reply_text(text, parse_mode=ParseMode.HTML, reply_markup=back_kb)
+
+
+async def weather_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not context.args:
+        await update.effective_message.reply_text(
+            "Укажите город: <code>/weather Москва</code>",
+            parse_mode=ParseMode.HTML,
+        )
+        return
+    await send_weather(update, context, " ".join(context.args))
 
 
 async def tools_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -376,63 +397,59 @@ async def tools_router(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
                 "SELECT COUNT(*) FROM reminders WHERE user_id = ?",
                 (query.from_user.id,),
             ).fetchone()[0]
-        await query.edit_message_text(
-            f"🕐 <b>Напоминания</b>\n\n"
+        await show(query, context,
+            f"<b>Напоминания</b>\n\n"
             f"Активных: {active} из {limit}\n"
             f"Часовой пояс: UTC+{user['tz']}\n\n"
-            f"Нажмите «Новое» и отправьте:\n"
+            f"Нажмите «Добавить» и отправьте сообщение в формате:\n"
             f"<code>09:30 Позвонить маме</code>",
-            parse_mode=ParseMode.HTML,
-            reply_markup=rem_kb,
-        )
+            rem_kb)
     elif action == "rates":
-        await query.message.reply_text("Загружаю курсы…")
-        await rates_command(update, context)
+        await show(query, context, "Загружаю данные…")
+        try:
+            data = await fetch_rates()
+            await context.bot.send_message(
+                query.message.chat_id, rates_text(data),
+                parse_mode=ParseMode.HTML, reply_markup=back_kb,
+            )
+        except Exception:
+            await context.bot.send_message(
+                query.message.chat_id, "Курсы временно недоступны. Повторите позже.",
+                reply_markup=back_kb,
+            )
     elif action == "weather":
         context.user_data["mode"] = "weather"
-        await query.edit_message_text(
-            "🌤 <b>Погода</b>\n\nНапишите город, например: <code>Москва</code> или <code>Istanbul</code>",
-            parse_mode=ParseMode.HTML,
-            reply_markup=back_kb,
-        )
+        await show(query, context,
+            "<b>Погода</b>\n\nНапишите название города. Примеры: <code>Москва</code>, <code>Istanbul</code>, <code>New York</code>",
+            back_kb)
     elif action == "calc":
         context.user_data["mode"] = "calc"
-        await query.edit_message_text(
-            "🧮 <b>Калькулятор</b>\n\nНапишите пример, например:\n"
+        await show(query, context,
+            "<b>Калькулятор</b>\n\nОтправьте выражение. Примеры:\n"
             "<code>2+2*10</code>\n<code>(1500-300)/4</code>\n<code>2^10</code>",
-            parse_mode=ParseMode.HTML,
-            reply_markup=back_kb,
-        )
+            back_kb)
     elif action == "qr":
         context.user_data["mode"] = "qr"
-        await query.edit_message_text(
-            "🔳 <b>QR-код</b>\n\nОтправьте текст или ссылку — верну QR-код картинкой.",
-            parse_mode=ParseMode.HTML,
-            reply_markup=back_kb,
-        )
+        await show(query, context,
+            "<b>QR-код</b>\n\nОтправьте ссылку или текст — бот вернёт изображение QR-кода.",
+            back_kb)
     elif action == "pass":
-        await query.edit_message_text(
-            "🔑 Какой длины нужен пароль?",
-            reply_markup=password_kb,
-        )
+        await show(query, context, "Выберите длину пароля:", password_kb)
     elif action == "premium":
         user = get_user(query.from_user.id)
         if is_premium(user):
-            await query.edit_message_text(
-                f"⭐ У вас премиум до {user['premium_until'][:10]}.\n\n"
-                f"Напоминаний: {PREMIUM_REMINDER_LIMIT}",
-                reply_markup=back_kb,
-            )
+            await show(query, context,
+                f"<b>Премиум активен</b>\n\n"
+                f"Действует до {user['premium_until'][:10]}.\n"
+                f"Лимит напоминаний: {PREMIUM_REMINDER_LIMIT}.",
+                back_kb)
         else:
-            await query.edit_message_text(
-                f"⭐ <b>Премиум — {PREMIUM_PRICE_STARS} Stars / 30 дней</b>\n\n"
-                f"• До {PREMIUM_REMINDER_LIMIT} активных напоминаний "
-                f"(вместо {FREE_REMINDER_LIMIT})\n"
-                f"• Поддержка развития бота ❤️\n\n"
-                f"Оплата — Telegram Stars, встроенная в Telegram.",
-                parse_mode=ParseMode.HTML,
-                reply_markup=premium_kb,
-            )
+            await show(query, context,
+                f"<b>Премиум — {PREMIUM_PRICE_STARS} Stars за 30 дней</b>\n\n"
+                f"— до {PREMIUM_REMINDER_LIMIT} напоминаний вместо {FREE_REMINDER_LIMIT}\n"
+                f"— поддержка развития бота\n\n"
+                f"Оплата через Telegram Stars.",
+                premium_kb)
 
 
 async def precheckout(update: Update, context: ContextTypes.DEFAULT_TYPE) -> bool:
@@ -462,16 +479,16 @@ async def successful_payment(update: Update, context: ContextTypes.DEFAULT_TYPE)
             u = update.effective_user
             await context.bot.send_message(
                 ADMIN_CHAT_ID,
-                f"⭐ <b>Новая покупка премиума!</b>\n"
-                f"👤 {u.first_name} @{u.username or '—'} ({u.id})\n"
-                f"💰 {update.message.successful_payment.total_amount} Stars",
+                f"<b>Новая покупка премиума</b>\n"
+                f"Пользователь: {u.first_name} @{u.username or '—'} (id {u.id})\n"
+                f"Сумма: {update.message.successful_payment.total_amount} Stars",
                 parse_mode=ParseMode.HTML,
             )
         except Exception:
             logger.exception("Failed to notify admin about payment")
     await update.effective_message.reply_text(
-        f"⭐ Спасибо! Премиум активен до {until[:10]}.\n"
-        f"Лимит напоминаний: {PREMIUM_REMINDER_LIMIT}",
+        f"Премиум активирован до {until[:10]}.\n"
+        f"Лимит напоминаний: {PREMIUM_REMINDER_LIMIT}.",
         reply_markup=main_kb,
     )
 
@@ -490,21 +507,18 @@ async def new_reminder(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
             (query.from_user.id,),
         ).fetchone()[0]
     if active >= limit:
-        await query.edit_message_text(
-            f"⛔ Лимит: {limit} напоминаний.\n"
-            f"Удалите старые в разделе «Мои напоминания» или оформите ⭐ Премиум.",
-            reply_markup=rem_kb,
-        )
+        await show(query, context,
+            f"Достигнут лимит: {limit} напоминаний.\n"
+            f"Удалите ненужные в разделе «Мои напоминания» или оформите премиум.",
+            rem_kb)
         return ConversationHandler.END
-    await query.edit_message_text(
-        f"Отправьте напоминание в формате:\n"
-        f"<code>09:30 Позвонить маме</code>\n\n"
-        f"Ваш часовой пояс: UTC+{user['tz']} (сменить — кнопка 🌍).",
-        parse_mode=ParseMode.HTML,
-        reply_markup=InlineKeyboardMarkup(
-            [[InlineKeyboardButton("❌ Отмена", callback_data="tools:rem")]]
-        ),
-    )
+    await show(query, context,
+        f"Отправьте напоминание в формате:\n<code>09:30 Позвонить маме</code>\n\n"
+        f"Ваш часовой пояс: UTC+{user['tz']}. Изменить — кнопка ниже.",
+        InlineKeyboardMarkup([
+            [InlineKeyboardButton("Часовой пояс", callback_data="rem:tz")],
+            [InlineKeyboardButton("Отмена", callback_data="tools:rem")],
+        ]))
     return REM_TIME
 
 
@@ -518,12 +532,12 @@ async def save_reminder(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
         assert 0 <= hh <= 23 and 0 <= mm <= 59
     except (ValueError, AssertionError):
         await update.message.reply_text(
-            "Не понял время. Формат: <code>09:30 Позвонить маме</code>",
+            "Неверный формат времени. Пример: <code>09:30 Позвонить маме</code>",
             parse_mode=ParseMode.HTML,
         )
         return REM_TIME
     if not text:
-        await update.message.reply_text("Добавьте текст после времени.")
+        await update.message.reply_text("Добавьте текст напоминания после времени.")
         return REM_TIME
 
     tz = user["tz"]
@@ -539,7 +553,7 @@ async def save_reminder(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
             (update.effective_user.id, at_utc, text[:500]),
         )
     await update.message.reply_text(
-        f"✅ Напомню {at_local.strftime('%d.%m в %H:%M')} (UTC+{tz}): {text}",
+        f"Напоминание сохранено: {at_local.strftime('%d.%m в %H:%M')} (UTC+{tz}) — {text}",
         reply_markup=rem_kb,
     )
     return ConversationHandler.END
@@ -548,26 +562,24 @@ async def save_reminder(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
 async def list_reminders(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     await query.answer()
-    user = get_user(query.from_user.id)
     with db() as conn:
         rows = conn.execute(
             "SELECT id, at_utc, text FROM reminders WHERE user_id = ? ORDER BY at_utc",
             (query.from_user.id,),
         ).fetchall()
     if not rows:
-        await query.edit_message_text("Напоминаний нет.", reply_markup=rem_kb)
+        await show(query, context, "Активных напоминаний нет.", rem_kb)
         return ConversationHandler.END
     buttons = []
     for r in rows:
         when = datetime.fromisoformat(r["at_utc"]).strftime("%d.%m %H:%M")
         buttons.append(
-            [InlineKeyboardButton(f"❌ {when} — {r['text'][:30]}", callback_data=f"del:{r['id']}")]
+            [InlineKeyboardButton(f"{when} — {r['text'][:28]}", callback_data=f"del:{r['id']}")]
         )
-    buttons.append([InlineKeyboardButton("⬅️ Назад", callback_data="tools:rem")])
-    await query.edit_message_text(
-        "Нажмите на напоминание, чтобы удалить:",
-        reply_markup=InlineKeyboardMarkup(buttons),
-    )
+    buttons.append([InlineKeyboardButton("Назад", callback_data="tools:rem")])
+    await show(query, context,
+        "Нажмите на строку, чтобы удалить напоминание:",
+        InlineKeyboardMarkup(buttons))
     return ConversationHandler.END
 
 
@@ -586,21 +598,21 @@ async def delete_reminder(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 async def tz_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not context.args or not context.args[0].lstrip("+-").isdigit():
         await update.message.reply_text(
-            "Формат: /tz 3 — смещение от UTC.\n"
-            "Примеры: <code>/tz 3</code> Москва, <code>/tz 5</code> Екатеринбург, <code>/tz 0</code> Лондон.",
+            "Формат: <code>/tz 3</code> — смещение от UTC.\n"
+            "Примеры: <code>/tz 3</code> — Москва, <code>/tz 5</code> — Екатеринбург, <code>/tz 0</code> — Лондон.",
             parse_mode=ParseMode.HTML,
         )
         return
     offset = int(context.args[0])
     if not -11 <= offset <= 12:
-        await update.message.reply_text("Смещение должно быть от -11 до +12.")
+        await update.message.reply_text("Смещение должно быть в диапазоне от -11 до +12.")
         return
     with db() as conn:
         conn.execute(
             "UPDATE users SET tz = ? WHERE user_id = ?",
             (offset, update.effective_user.id),
         )
-    await update.message.reply_text(f"🌍 Часовой пояс установлен: UTC{offset:+d}")
+    await update.message.reply_text(f"Часовой пояс установлен: UTC{offset:+d}")
 
 
 async def qr_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -612,7 +624,7 @@ async def qr_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     buf.seek(0)
-    await update.message.reply_photo(photo=buf, caption=f"QR для: {text[:100]}")
+    await update.message.reply_photo(photo=buf, caption=f"QR-код для: {text[:100]}")
 
 
 async def calc_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -623,13 +635,13 @@ async def calc_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     try:
         result = safe_eval(expr)
         await update.message.reply_text(
-            f"🧮 <code>{update.message.text}</code>\n= <b>{result}</b>",
+            f"<code>{update.message.text}</code>\n= <b>{result}</b>",
             parse_mode=ParseMode.HTML,
             reply_markup=back_kb,
         )
     except Exception:
         await update.message.reply_text(
-            "Не смог вычислить 🤔 Проверьте пример. Доступно: + - * / ( ) ^ %",
+            "Не удалось вычислить. Допустимы: + - * / ( ) ^ %",
             reply_markup=back_kb,
         )
 
@@ -639,25 +651,6 @@ async def weather_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         return
     context.user_data.pop("mode", None)
     await send_weather(update, context, update.message.text)
-
-
-async def convert_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    text = update.message.text.strip()
-    parts = text.lower().replace("в", " ").replace("to", " ").split()
-    if len(parts) != 2:
-        return
-    try:
-        amount = float(parts[0].replace(",", "."))
-    except ValueError:
-        return
-    code = parts[1].strip("₽$€")
-    code = CURRENCY_ALIASES.get(code, code.upper())
-    if code not in ("USD", "EUR", "CNY", "GBP", "RUB", "RUR", "РУБ", "РУБЛЕЙ"):
-        return
-    context.user_data.pop("mode", None)
-    update.message.text = text
-    context.args = [str(amount), code]
-    await convert_command(update, context)
 
 
 async def smart_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -671,10 +664,15 @@ async def smart_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         return
     words = lowered.replace(" в ", " ").replace(" to ", " ").split()
     if len(words) == 2 and has_digit:
-        await convert_text(update, context)
-        return
+        try:
+            result = await parse_convert(text)
+        except Exception:
+            result = None
+        if result:
+            await update.message.reply_text(result, parse_mode=ParseMode.HTML, reply_markup=back_kb)
+            return
     await update.message.reply_text(
-        "Не понял 🤔 Выберите инструмент в меню или нажмите /start",
+        "Команда не распознана. Откройте меню: /start",
         reply_markup=main_kb,
     )
 
@@ -689,24 +687,41 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         ).fetchone()[0]
         rems = conn.execute("SELECT COUNT(*) FROM reminders").fetchone()[0]
     await update.message.reply_text(
-        f"👥 Пользователей: {users}\n⭐ Премиум: {premium}\n🔔 Напоминаний: {rems}"
+        f"Пользователей: {users}\nПремиум: {premium}\nНапоминаний: {rems}"
     )
 
 
 async def reminders_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await update.effective_message.reply_text(
-        "🕐 Раздел напоминаний:", reply_markup=rem_kb
-    )
+    await update.effective_message.reply_text("Раздел напоминаний:", reply_markup=rem_kb)
 
 
 async def premium_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    user = get_user(update.effective_user.id)
+    if is_premium(user):
+        await update.effective_message.reply_text(
+            f"Премиум активен до {user['premium_until'][:10]}.",
+            reply_markup=main_kb,
+        )
+        return
     await update.effective_message.reply_text(
-        f"⭐ <b>Премиум — {PREMIUM_PRICE_STARS} Stars / 30 дней</b>\n\n"
-        f"• До {PREMIUM_REMINDER_LIMIT} активных напоминаний "
-        f"(вместо {FREE_REMINDER_LIMIT})\n"
-        f"• Поддержка развития бота ❤️",
+        f"<b>Премиум — {PREMIUM_PRICE_STARS} Stars за 30 дней</b>\n\n"
+        f"— до {PREMIUM_REMINDER_LIMIT} напоминаний вместо {FREE_REMINDER_LIMIT}\n"
+        f"— поддержка развития бота\n\nОплата через Telegram Stars.",
         parse_mode=ParseMode.HTML,
         reply_markup=premium_kb,
+    )
+
+
+async def make_password(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    await query.answer()
+    length = int(query.data.split(":", 1)[1])
+    alphabet = string.ascii_letters + string.digits + "!@#$%^&*"
+    password = "".join(random.SystemRandom().choice(alphabet) for _ in range(length))
+    await query.message.reply_text(
+        f"<code>{password}</code>\n\nНажмите на пароль, чтобы скопировать. Не передавайте его третьим лицам.",
+        parse_mode=ParseMode.HTML,
+        reply_markup=password_kb,
     )
 
 
@@ -725,9 +740,7 @@ async def check_reminders(context: ContextTypes.DEFAULT_TYPE) -> None:
         )
     for r in rows:
         try:
-            await context.bot.send_message(
-                r["user_id"], f"🔔 Напоминание: {r['text']}"
-            )
+            await context.bot.send_message(r["user_id"], f"Напоминание: {r['text']}")
         except Exception:
             logger.warning("Could not deliver reminder %s", r["id"])
 
@@ -775,19 +788,6 @@ def main() -> None:
         )
     else:
         app.run_polling(allowed_updates=Update.ALL_TYPES)
-
-
-async def make_password(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    query = update.callback_query
-    await query.answer()
-    length = int(query.data.split(":", 1)[1])
-    alphabet = string.ascii_letters + string.digits + "!@#$%^&*"
-    password = "".join(random.SystemRandom().choice(alphabet) for _ in range(length))
-    await query.message.reply_text(
-        f"🔑 <code>{password}</code>\n\nНажмите, чтобы скопировать. Не отправляйте его никому!",
-        parse_mode=ParseMode.HTML,
-        reply_markup=password_kb,
-    )
 
 
 if __name__ == "__main__":
