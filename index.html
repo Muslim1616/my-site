@@ -3,118 +3,119 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Муслим — создание сайтов на заказ</title>
-  <meta name="description" content="Создаю сайты на заказ: визитки, лендинги, интернет-магазины. Быстро, недорого, с поддержкой. Контакты: email и Telegram.">
+  <title>КлипМейкер — нарезка видео на клипы 9:16</title>
+  <meta name="description" content="Бесплатная нарезка видео на вертикальные клипы для TikTok, Shorts и Reels. ИИ находит лучшие моменты, запикает мат, вырезает рекламу.">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
   <header class="header">
-    <nav class="nav container">
-      <a href="#hero" class="logo">Муслим</a>
-      <button class="nav-toggle" aria-label="Открыть меню" aria-expanded="false">
-        <span></span><span></span><span></span>
-      </button>
-      <ul class="nav-links">
-        <li><a href="#about">Обо мне</a></li>
-        <li><a href="#skills">Навыки</a></li>
-        <li><a href="#projects">Проекты</a></li>
-        <li><a href="#contact" class="btn btn-small">Связаться</a></li>
-      </ul>
-    </nav>
+    <div class="container header-inner">
+      <div class="logo">🎬 <span>КлипМейкер</span></div>
+      <a class="btn btn-outline" href="https://t.me/Multihelp16_bot" target="_blank" rel="noopener">Открыть в Telegram</a>
+    </div>
   </header>
 
-  <main>
-    <section id="hero" class="hero">
-      <div class="container">
-        <p class="hero-greeting">Привет 👋</p>
-        <h1>Я Муслим.<br>Создаю сайты на заказ.</h1>
-        <p class="hero-sub">Сайты-визитки, лендинги, интернет-магазины и многое другое. Быстро, аккуратно и под вашу задачу — от идеи до публикации.</p>
-        <div class="hero-actions">
-          <a href="#contact" class="btn">Написать мне</a>
-          <a href="#projects" class="btn btn-ghost">Мои проекты</a>
-        </div>
+  <section class="hero">
+    <div class="container">
+      <h1>Нарезай видео на клипы <em>9:16</em><br>для TikTok, Shorts и Reels</h1>
+      <p class="hero-sub">
+        ИИ находит лучшие моменты, запикает мат, вырезает рекламу из YouTube.
+        Попробуй нарезку прямо здесь — бесплатно и без регистрации.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#app">Нарезать онлайн</a>
+        <a class="btn btn-outline" href="https://t.me/Multihelp16_bot" target="_blank" rel="noopener">Все функции в боте →</a>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section id="about" class="section">
-      <div class="container">
-        <h2>Обо мне</h2>
-        <div class="about-grid">
-          <div class="about-text">
-            <p>Меня зовут Муслим. Я создаю сайты на заказ: от простых визиток до полноценных интернет-магазинов. Делаю аккуратно, быстро и с пониманием задачи клиента.</p>
-            <p>Беру на себя всё: дизайн, вёрстку, публикацию в интернете. Вы получаете готовый работающий сайт, а не набор файлов.</p>
-          </div>
-          <ul class="about-facts">
-            <li><strong>3–7</strong> дней средний срок</li>
-            <li><strong>100%</strong> адаптивность под телефоны</li>
-            <li><strong>24 ч</strong> время ответа</li>
-          </ul>
-        </div>
-      </div>
-    </section>
+  <section class="section" id="app">
+    <div class="container">
+      <h2>Онлайн-нарезка</h2>
+      <p class="section-sub">Видео обрабатывается прямо в твоём браузере — файлы никуда не загружаются.</p>
 
-    <section id="skills" class="section section-alt">
-      <div class="container">
-        <h2>Что я делаю</h2>
-        <div class="skills-grid">
-          <div class="card">
-            <h3>Сайты-визитки</h3>
-            <p>Компактная страница о вас или вашем бизнесе: услуги, цены, контакты. Идеально для быстрого старта.</p>
-          </div>
-          <div class="card">
-            <h3>Лендинги</h3>
-            <p>Продающие одностраничники под акцию, продукт или услугу. Дизайн, который приводит клиентов.</p>
-          </div>
-          <div class="card">
-            <h3>Магазины и больше</h3>
-            <p>Интернет-магазины, каталоги, портфолио, блоги. А также доработка и поддержка существующих сайтов.</p>
-          </div>
+      <div class="app-card">
+        <div id="dropzone" class="dropzone">
+          <p class="dz-icon">📁</p>
+          <p><b>Перетащи видео сюда</b> или нажми, чтобы выбрать</p>
+          <p class="dz-hint">MP4 / MOV / WEBM · рекомендуем до 200 МБ и до 2 минут</p>
+          <input type="file" id="fileInput" accept="video/*" hidden>
         </div>
-      </div>
-    </section>
 
-    <section id="projects" class="section">
-      <div class="container">
-        <h2>Как проходит работа</h2>
-        <div class="projects-grid">
-          <article class="card project">
-            <h3>1. Заявка</h3>
-            <p>Вы пишете мне в Telegram или на почту и описываете задачу. Обсуждаем идеи, сроки и цену.</p>
-            <div class="tags"><span>Бесплатная консультация</span></div>
-          </article>
-          <article class="card project">
-            <h3>2. Разработка</h3>
-            <p>Делаю сайт и показываю промежуточные результаты. Вношу правки, пока вам всё не понравится.</p>
-            <div class="tags"><span>Правки включены</span></div>
-          </article>
-          <article class="card project">
-            <h3>3. Запуск</h3>
-            <p>Публикую сайт в интернете, подключаю домен при необходимости. Остаюсь на связи для поддержки.</p>
-            <div class="tags"><span>Поддержка после запуска</span></div>
-          </article>
-        </div>
-      </div>
-    </section>
+        <div id="editor" class="editor" hidden>
+          <video id="preview" class="preview" controls playsinline></video>
 
-    <section id="contact" class="section section-alt">
-      <div class="container contact-inner">
-        <h2>Связаться со мной</h2>
-        <p>Есть идея или проект? Напишите — отвечу в течение суток.</p>
-        <div class="contact-links">
-          <a class="btn" href="https://t.me/siyanieluna" target="_blank" rel="noopener">Telegram: @siyanieluna</a>
-          <a class="btn btn-ghost" href="mailto:alievmuslim1616@gmail.com">alievmuslim1616@gmail.com</a>
+          <div class="controls">
+            <div class="field-row">
+              <div class="field">
+                <label for="startInput">Начало</label>
+                <input type="text" id="startInput" value="0" inputmode="numeric">
+              </div>
+              <div class="field">
+                <label for="endInput">Конец</label>
+                <input type="text" id="endInput" value="30" inputmode="numeric">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="formatSelect">Формат</label>
+              <select id="formatSelect">
+                <option value="vertical">📱 9:16 — видео по центру, размытый фон</option>
+                <option value="fill">📱 9:16 — кадр на весь экран</option>
+                <option value="normal">▶️ Как есть (просто нарезать)</option>
+              </select>
+            </div>
+
+            <div class="range-actions">
+              <button type="button" class="btn btn-ghost" id="btnFirst30">Первые 30 сек</button>
+              <button type="button" class="btn btn-ghost" id="btnMiddle">Середина</button>
+            </div>
+
+            <button class="btn btn-primary btn-wide" id="btnCut">✂️ Сделать клип</button>
+            <div class="progress-wrap" id="progressWrap" hidden>
+              <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+              <p class="progress-text" id="progressText">Обработка…</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="result" class="result" hidden>
+          <h3>Готово! 🎉</h3>
+          <video id="resultVideo" class="preview" controls playsinline></video>
+          <a class="btn btn-primary btn-wide" id="downloadLink" download="clip.mp4">⬇️ Скачать клип</a>
+          <button class="btn btn-ghost btn-wide" id="btnReset">Нарезать ещё</button>
         </div>
       </div>
-    </section>
-  </main>
+    </div>
+  </section>
+
+  <section class="section features">
+    <div class="container">
+      <h2>Все функции — в боте</h2>
+      <p class="section-sub">Открой бота в Telegram — там всё по кнопкам, без установки программ.</p>
+      <div class="grid">
+        <div class="card"><div class="card-icon">🎯</div><h3>ИИ находит лучшие моменты</h3><p>Нейросеть смотрит видео и выбирает самый интересный отрезок — нажми одну кнопку.</p></div>
+        <div class="card"><div class="card-icon">🔇</div><h3>Запикать мат</h3><p>Бот слушает русскую речь и глушит матные слова — клип можно постить куда угодно.</p></div>
+        <div class="card"><div class="card-icon">🎥</div><h3>Вебка сверху</h3><p>Окошко вебки над игрой, вертикальный формат — как у стримеров в TikTok.</p></div>
+        <div class="card"><div class="card-icon">🚫</div><h3>Без рекламы</h3><p>Нарезка по ссылке с YouTube — реклама и встройки спонсоров вырезаются автоматически.</p></div>
+        <div class="card"><div class="card-icon">📱</div><h3>Вертикальный 9:16</h3><p>Размытый фон или кадр на весь экран — готово для TikTok, Shorts и Reels.</p></div>
+        <div class="card"><div class="card-icon">✂️</div><h3>Нарезка кусками</h3><p>Бот сам разрежет видео на части по 30 секунд — выбирай лучшие.</p></div>
+      </div>
+      <div class="cta-center">
+        <a class="btn btn-primary btn-big" href="https://t.me/Multihelp16_bot" target="_blank" rel="noopener">Открыть КлипМейкер в Telegram</a>
+      </div>
+    </div>
+  </section>
 
   <footer class="footer">
     <div class="container">
-      <p>© <span id="year"></span> Муслим. Все права защищены.</p>
+      <p>КлипМейкер · нарезай, постить, зарабатывай</p>
+      <p class="footer-note">Нарезайте только тот контент, на который у вас есть права.</p>
     </div>
   </footer>
 
-  <script src="script.js"></script>
+  <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
+  <script src="https://unpkg.com/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
