@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Иван Иванов — веб-разработчик</title>
+  <meta name="description" content="Личный сайт Ивана Иванова: веб-разработчик. Проекты, навыки, контакты.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="header">
+    <nav class="nav container">
+      <a href="#hero" class="logo">Иван Иванов</a>
+      <button class="nav-toggle" aria-label="Открыть меню" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <ul class="nav-links">
+        <li><a href="#about">Обо мне</a></li>
+        <li><a href="#skills">Навыки</a></li>
+        <li><a href="#projects">Проекты</a></li>
+        <li><a href="#contact" class="btn btn-small">Связаться</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <section id="hero" class="hero">
+      <div class="container">
+        <p class="hero-greeting">Привет 👋</p>
+        <h1>Я Иван — веб-разработчик.<br>Создаю сайты, которые работают.</h1>
+        <p class="hero-sub">Вёрстка, фронтенд, лёгкие и быстрые интерфейсы. От идеи до публикации.</p>
+        <div class="hero-actions">
+          <a href="#contact" class="btn">Написать мне</a>
+          <a href="#projects" class="btn btn-ghost">Мои проекты</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="about" class="section">
+      <div class="container">
+        <h2>Обо мне</h2>
+        <div class="about-grid">
+          <div class="about-text">
+            <p>Я занимаюсь веб-разработкой более 5 лет. Люблю чистый код, аккуратные интерфейсы и быстрые сайты.</p>
+            <p>Работаю как над небольшими лендингами, так и над полноценными веб-приложениями. Всегда на связи и соблюдаю сроки.</p>
+          </div>
+          <ul class="about-facts">
+            <li><strong>5+</strong> лет опыта</li>
+            <li><strong>40+</strong> выполненных проектов</li>
+            <li><strong>24 ч</strong> среднее время ответа</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="skills" class="section section-alt">
+      <div class="container">
+        <h2>Навыки</h2>
+        <div class="skills-grid">
+          <div class="card">
+            <h3>Фронтенд</h3>
+            <p>HTML, CSS, JavaScript, React. Адаптивная вёрстка, доступность, производительность.</p>
+          </div>
+          <div class="card">
+            <h3>Бэкенд</h3>
+            <p>Node.js, REST API, работа с базами данных PostgreSQL и SQLite.</p>
+          </div>
+          <div class="card">
+            <h3>Инструменты</h3>
+            <p>Git, Figma, Docker, CI/CD. Деплой на Vercel, GitHub Pages и VPS.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="projects" class="section">
+      <div class="container">
+        <h2>Проекты</h2>
+        <div class="projects-grid">
+          <article class="card project">
+            <h3>Магазин мебели</h3>
+            <p>Интернет-магазин с каталогом, корзиной и онлайн-оплатой. Время загрузки — менее секунды.</p>
+            <div class="tags"><span>React</span><span>Node.js</span><span>PostgreSQL</span></div>
+          </article>
+          <article class="card project">
+            <h3>Лендинг для студии</h3>
+            <p>Продающая страница для дизайн-студии с формой заявок. Конверсия выросла на 35%.</p>
+            <div class="tags"><span>HTML</span><span>CSS</span><span>JS</span></div>
+          </article>
+          <article class="card project">
+            <h3>Приложение для заметок</h3>
+            <p>SPA с синхронизацией между устройствами и офлайн-режимом.</p>
+            <div class="tags"><span>Vue</span><span>PWA</span></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="contact" class="section section-alt">
+      <div class="container contact-inner">
+        <h2>Связаться со мной</h2>
+        <p>Есть идея или проект? Напишите — отвечу в течение суток.</p>
+        <div class="contact-links">
+          <a class="btn" href="mailto:you@example.com">you@example.com</a>
+          <a class="btn btn-ghost" href="https://t.me/username" target="_blank" rel="noopener">Telegram</a>
+          <a class="btn btn-ghost" href="https://github.com/username" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>© <span id="year"></span> Иван Иванов. Все права защищены.</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
