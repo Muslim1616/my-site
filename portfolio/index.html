@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,7 +8,7 @@
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
   <button class="to-top" id="toTop" aria-label="Наверх">↑</button>
   <div class="topbar">
     <div class="container topbar-inner">
-      <span>Свободен для новых проектов</span>
+      <span class="location"><span class="dot"></span>Открыт для новых проектов</span>
       <a href="https://t.me/manager_qx" target="_blank" rel="noopener">Telegram — @manager_qx</a>
     </div>
   </div>
@@ -43,11 +43,10 @@
         <div>
           <span class="kicker">Веб-разработка · ИИ · Дизайн</span>
           <h1>Цифровые решения для бизнеса и частных задач</h1>
-          <p class="hero-type">Я создаю <span class="type-word" id="typeText">Telegram-боты</span><span class="caret"></span></p>
           <p class="hero-sub">Меня зовут Муслим. Я специализируюсь на практическом применении искусственного интеллекта: разрабатываю Telegram-ботов, сайты, оформляю бренды и монтирую видео. Полный цикл — от постановки задачи до готового результата.</p>
           <div class="hero-actions">
             <a class="btn btn-accent" href="https://t.me/manager_qx" target="_blank" rel="noopener">Обсудить проект</a>
-            <a class="btn btn-outline" href="services.html">Услуги и цены</a>
+            <a class="btn btn-ghost" href="services.html">Услуги и цены</a>
           </div>
           <div class="hero-facts">
             <div class="fact">
@@ -78,27 +77,11 @@
       </div>
     </section>
 
-    <div class="marquee">
-      <div class="marquee-track">
-        <span>Telegram-боты <i>·</i></span>
-        <span>Сайты и лендинги <i>·</i></span>
-        <span>Логотипы <i>·</i></span>
-        <span>Монтаж видео <i>·</i></span>
-        <span>ИИ-автоматизация <i>·</i></span>
-        <span>Дизайн <i>·</i></span>
-        <span>Telegram-боты <i>·</i></span>
-        <span>Сайты и лендинги <i>·</i></span>
-        <span>Логотипы <i>·</i></span>
-        <span>Монтаж видео <i>·</i></span>
-        <span>ИИ-автоматизация <i>·</i></span>
-        <span>Дизайн <i>·</i></span>
-      </div>
-    </div>
 
     <section class="section section-alt">
       <div class="container">
         <div class="section-head reveal">
-          <span class="kicker">Направления</span>
+          <span class="kicker">01 / Направления</span>
           <h2>Чем я могу быть полезен</h2>
           <p>Шесть основных направлений, в которых я работаю. Каждая задача оценивается индивидуально — с учётом объёма, сроков и деталей.</p>
         </div>
@@ -146,7 +129,7 @@
     <section class="section">
       <div class="container">
         <div class="section-head reveal">
-          <span class="kicker">Процесс</span>
+          <span class="kicker">02 / Процесс</span>
           <h2>Как строится работа</h2>
           <p>Прозрачный процесс без сюрпризов: вы всегда знаете, на каком этапе проект и что будет дальше.</p>
         </div>
@@ -178,7 +161,7 @@
     <section class="section section-alt">
       <div class="container split">
         <div class="reveal">
-          <span class="kicker">Обо мне</span>
+          <span class="kicker">03 / Обо мне</span>
           <h2>Почему со мной надёжно</h2>
           <p style="margin-top:14px;">Я работаю на репутацию: каждый проект для меня — это будущая рекомендация. Поэтому подхожу к задачам как к своим собственным.</p>
           <a class="btn btn-primary" style="margin-top:32px;" href="portfolio.html">Смотреть портфолио</a>
@@ -197,7 +180,7 @@
     <section class="section">
       <div class="container">
         <div class="section-head reveal">
-          <span class="kicker">Вопросы и ответы</span>
+          <span class="kicker">05 / Вопросы и ответы</span>
           <h2>Частые вопросы</h2>
         </div>
         <div class="faq reveal">
@@ -232,23 +215,20 @@
     <section class="section">
       <div class="container">
         <div class="section-head reveal">
-          <span class="kicker">Отзывы</span>
+          <span class="kicker">04 / Отзывы</span>
           <h2>Что говорят клиенты</h2>
           <p>Работаю так, чтобы каждый заказчик вернулся и порекомендовал меня другим.</p>
         </div>
         <div class="grid grid-3">
           <article class="testimonial reveal">
-            <div class="stars">★★★★★</div>
             <p class="quote">Сделал бота для записи клиентов за пару дней. Всё работает как надо, отвечал быстро и по делу. Буду обращаться ещё.</p>
             <div class="author"><b>Дмитрий</b><span>Барбершоп</span></div>
           </article>
           <article class="testimonial reveal">
-            <div class="stars">★★★★★</div>
             <p class="quote">Заказывала сайт-визитку. Понравилось, что всё объяснял простым языком и показывал процесс по шагам.</p>
             <div class="author"><b>Алина</b><span>Мастер маникюра</span></div>
           </article>
           <article class="testimonial reveal">
-            <div class="stars">★★★★★</div>
             <p class="quote">Монтировал клипы для моего канала — быстро, аккуратно, субтитры и музыка на месте. Рекомендую.</p>
             <div class="author"><b>Тимур</b><span>Блогер</span></div>
           </article>
@@ -256,15 +236,15 @@
       </div>
     </section>
 
-    <section class="cta">
-      <div class="container cta-inner">
+    <section class="section">
+      <div class="cta-box">
         <div>
           <h2>Готовы начать проект?</h2>
           <p>Напишите в Telegram — бесплатно оценю задачу и предложу решение. Отвечаю быстро.</p>
         </div>
         <div>
           <a class="btn btn-accent" href="https://t.me/manager_qx" target="_blank" rel="noopener">Написать в Telegram</a>
-          <a class="btn btn-outline" href="contacts.html">Все контакты</a>
+          <a class="btn btn-ghost" href="contacts.html">Все контакты</a>
         </div>
       </div>
     </section>
@@ -293,6 +273,14 @@
           <h4>Связь</h4>
           <ul>
             <li><a href="https://t.me/manager_qx" target="_blank" rel="noopener">Telegram — @manager_qx</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Статус</h4>
+          <ul>
+            <li>Открыт для проектов</li>
+            <li>Ответ — до 1 часа</li>
+            <li>Оценка — бесплатно</li>
           </ul>
         </div>
       </div>

@@ -39,45 +39,6 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  var typeTarget = document.getElementById("typeText");
-  if (typeTarget) {
-    var words = [
-      "Telegram-боты",
-      "сайты под ключ",
-      "логотипы",
-      "монтаж видео",
-      "ИИ-автоматизацию"
-    ];
-    var wordIndex = 0;
-    var charIndex = 0;
-    var deleting = false;
-
-    var tick = function () {
-      var word = words[wordIndex];
-      if (!deleting) {
-        charIndex++;
-        typeTarget.textContent = word.slice(0, charIndex);
-        if (charIndex === word.length) {
-          deleting = true;
-          setTimeout(tick, 1600);
-          return;
-        }
-        setTimeout(tick, 90);
-      } else {
-        charIndex--;
-        typeTarget.textContent = word.slice(0, charIndex);
-        if (charIndex === 0) {
-          deleting = false;
-          wordIndex = (wordIndex + 1) % words.length;
-          setTimeout(tick, 300);
-          return;
-        }
-        setTimeout(tick, 45);
-      }
-    };
-    tick();
-  }
-
   var counters = document.querySelectorAll("[data-count]");
   var counted = new Set();
 
@@ -139,9 +100,7 @@ document.addEventListener("DOMContentLoaded", function () {
       animateCounter(el);
     }
   });
-});
 
-document.addEventListener("DOMContentLoaded", function () {
   var toTop = document.getElementById("toTop");
   if (toTop) {
     var toggleToTop = function () {
