@@ -140,3 +140,68 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 });
+
+document.addEventListener("DOMContentLoaded", function () {
+  var toTop = document.getElementById("toTop");
+  if (toTop) {
+    var toggleToTop = function () {
+      toTop.classList.toggle("visible", window.scrollY > 500);
+    };
+    window.addEventListener("scroll", toggleToTop, { passive: true });
+    toggleToTop();
+    toTop.addEventListener("click", function () {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
+  var orderForm = document.getElementById("orderForm");
+  if (orderForm) {
+    orderForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var name = document.getElementById("fName").value.trim();
+      var type = document.getElementById("fType").value;
+      var msg = document.getElementById("fMsg").value.trim();
+      var note = document.getElementById("formNote");
+
+      var lines = ["Здравствуйте, Муслим! Хочу заказать:"];
+      lines.push("- Услуга: " + type);
+      if (name) {
+        lines.push("- Имя: " + name);
+      }
+      if (msg) {
+        lines.push("- Задача: " + msg);
+      }
+      var text = lines.join("\n");
+
+      var done = function () {
+        note.textContent = "Заявка скопирована в буфер обмена — вставьте её в открывшийся чат и отправьте.";
+        note.classList.add("ok");
+        window.open("https://t.me/manager_qx", "_blank", "noopener");
+      };
+
+      var fallback = function () {
+        note.textContent = "Не удалось скопировать автоматически. Скопируйте текст: " + text;
+        note.classList.add("ok");
+        window.open("https://t.me/manager_qx", "_blank", "noopener");
+      };
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          done();
+        } catch (e) {
+          fallback();
+        }
+        document.body.removeChild(ta);
+      }
+    });
+  }
+});

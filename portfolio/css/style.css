@@ -1,12 +1,12 @@
 :root {
-  --ink: #0e1726;
-  --ink-soft: #1d2a40;
-  --slate: #55617a;
-  --accent: #1f4fd8;
-  --bg: #ffffff;
-  --bg-alt: #f6f7f9;
-  --line: #dde2ea;
-  --line-strong: #c6cdd8;
+  --ink: #241a10;
+  --ink-soft: #3d2f20;
+  --slate: #6f6152;
+  --accent: #e8590c;
+  --bg: #fffdf9;
+  --bg-alt: #faf4ea;
+  --line: #ece1d2;
+  --line-strong: #dcccb6;
 }
 
 * {
@@ -331,7 +331,7 @@ p {
 }
 
 .btn-accent:hover {
-  background: #17399f;
+  background: #c74a08;
   text-decoration: none;
 }
 
@@ -993,7 +993,7 @@ table.price tr:last-child td {
 .card:hover,
 .portfolio-card:hover {
   transform: translateY(-5px);
-  box-shadow: 0 16px 34px rgba(14, 23, 38, 0.09);
+  box-shadow: 0 16px 34px rgba(36, 26, 16, 0.1);
 }
 
 .grid .reveal:nth-child(2) { transition-delay: 0.07s; }
@@ -1025,7 +1025,7 @@ table.price tr:last-child td {
 
 .btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 22px rgba(14, 23, 38, 0.16);
+  box-shadow: 0 10px 22px rgba(36, 26, 16, 0.18);
 }
 
 .faq details {
@@ -1041,14 +1041,14 @@ table.price tr:last-child td {
 }
 
 [data-theme="dark"] {
-  --ink: #e7ecf5;
-  --ink-soft: #c3cddd;
-  --slate: #93a0b8;
-  --accent: #6d8dff;
-  --bg: #0b1322;
-  --bg-alt: #101a2e;
-  --line: #1e2a42;
-  --line-strong: #2c3b5c;
+  --ink: #f4ede2;
+  --ink-soft: #ddd2c2;
+  --slate: #ab9d8b;
+  --accent: #ff8a3d;
+  --bg: #171009;
+  --bg-alt: #1f160d;
+  --line: #2e2318;
+  --line-strong: #43331f;
 }
 
 [data-theme="dark"] body {
@@ -1057,17 +1057,17 @@ table.price tr:last-child td {
 }
 
 [data-theme="dark"] .header {
-  background: rgba(11, 19, 34, 0.92);
+  background: rgba(23, 16, 9, 0.92);
 }
 
 [data-theme="dark"] .topbar {
-  background: #060c18;
+  background: #100a05;
   border-bottom: 1px solid var(--line);
   color: var(--slate);
 }
 
 [data-theme="dark"] .cta {
-  background: #060c18;
+  background: #100a05;
 }
 
 [data-theme="dark"] .cta h2 {
@@ -1142,4 +1142,176 @@ table.price tr:last-child td {
 
 [data-theme="dark"] .hero-panel {
   background: var(--bg-alt);
+}
+
+.monogram {
+  background: var(--accent);
+}
+
+.hero-type .type-word {
+  color: var(--accent);
+}
+
+.portfolio-thumb {
+  padding: 0;
+  background: var(--bg-alt);
+}
+
+.portfolio-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.portfolio-card:hover .portfolio-thumb img {
+  transform: scale(1.05);
+}
+
+.testimonial {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  padding: 30px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.testimonial:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 16px 34px rgba(36, 26, 16, 0.1);
+}
+
+.testimonial .quote {
+  font-size: 1rem;
+  color: var(--ink-soft);
+  flex: 1;
+}
+
+.testimonial .quote::before {
+  content: "«";
+}
+
+.testimonial .quote::after {
+  content: "»";
+}
+
+.testimonial .author {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.testimonial .author b {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.testimonial .author span {
+  font-size: 0.85rem;
+  color: var(--slate);
+}
+
+.stars {
+  color: var(--accent);
+  letter-spacing: 3px;
+  font-size: 0.9rem;
+}
+
+.form {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  padding: 32px 30px;
+}
+
+.form label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--slate);
+  margin: 18px 0 8px;
+}
+
+.form label:first-child {
+  margin-top: 0;
+}
+
+.form input,
+.form select,
+.form textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.97rem;
+  transition: border-color 0.2s;
+}
+
+.form input:focus,
+.form select:focus,
+.form textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.form textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+.form .btn {
+  margin-top: 22px;
+  width: 100%;
+  justify-content: center;
+}
+
+.form-note {
+  margin-top: 14px;
+  font-size: 0.88rem;
+  color: var(--slate);
+  min-height: 1.4em;
+}
+
+.form-note.ok {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.to-top {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 1.1rem;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition: opacity 0.25s, transform 0.25s, visibility 0.25s, border-color 0.2s;
+  z-index: 50;
+}
+
+.to-top.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.to-top:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }

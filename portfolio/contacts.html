@@ -13,6 +13,7 @@
 </head>
 <body>
   <div class="progress" id="progress"></div>
+  <button class="to-top" id="toTop" aria-label="Наверх">↑</button>
   <div class="topbar">
     <div class="container topbar-inner">
       <span>Свободен для новых проектов</span>
@@ -48,17 +49,54 @@
       </div>
     </section>
 
-    <section class="section" style="border-top:1px solid var(--line);">
+    <section class="section section-alt">
+      <div class="container split">
+        <div>
+          <h2 style="margin-bottom:14px;">Быстрая заявка</h2>
+          <p style="margin-bottom:24px;">Заполните форму — текст заявки подготовится автоматически, останется вставить его в чат Telegram.</p>
+          <form class="form" id="orderForm">
+            <label for="fName">Ваше имя</label>
+            <input type="text" id="fName" placeholder="Например, Ахмед" autocomplete="name">
+            <label for="fType">Что нужно сделать</label>
+            <select id="fType">
+              <option>Telegram-бот</option>
+              <option>Сайт или лендинг</option>
+              <option>Логотип / фирменный стиль</option>
+              <option>Монтаж видео</option>
+              <option>Автоматизация на ИИ</option>
+              <option>Консультация</option>
+              <option>Другое</option>
+            </select>
+            <label for="fMsg">Опишите задачу</label>
+            <textarea id="fMsg" placeholder="Например: нужен бот, чтобы клиенты записывались на услуги"></textarea>
+            <button type="submit" class="btn btn-accent">Сформировать заявку в Telegram</button>
+            <p class="form-note" id="formNote"></p>
+          </form>
+        </div>
+        <div>
+          <h2 style="margin-bottom:14px;">Или просто напишите</h2>
+          <p>Отвечаю обычно в течение часа в дневное время.</p>
+          <div style="margin-top:24px;">
+            <a class="btn btn-primary" href="https://t.me/manager_qx" target="_blank" rel="noopener">Открыть чат в Telegram</a>
+          </div>
+          <div style="margin-top:40px;">
+            <div class="contact-card">
+              <div class="contact-label">Telegram</div>
+              <div><a class="contact-value" href="https://t.me/manager_qx" target="_blank" rel="noopener">@manager_qx</a></div>
+            </div>
+            <div class="contact-card">
+              <div class="contact-label">Оценка</div>
+              <div><span class="contact-value">Бесплатно</span><span class="contact-note">Без обязательств с вашей стороны</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
       <div class="container split">
         <div>
           <h2 style="margin-bottom:24px;">Способы связи</h2>
-          <div class="contact-card">
-            <div class="contact-label">Telegram</div>
-            <div>
-              <a class="contact-value" href="https://t.me/manager_qx" target="_blank" rel="noopener">@manager_qx</a>
-              <span class="contact-note">Основной и самый быстрый канал связи</span>
-            </div>
-          </div>
           <div class="contact-card">
             <div class="contact-label">Время ответа</div>
             <div>
@@ -67,17 +105,17 @@
             </div>
           </div>
           <div class="contact-card">
-            <div class="contact-label">Оценка проекта</div>
-            <div>
-              <span class="contact-value">Бесплатно</span>
-              <span class="contact-note">По описанию задачи, без обязательств с вашей стороны</span>
-            </div>
-          </div>
-          <div class="contact-card">
             <div class="contact-label">Формат работы</div>
             <div>
               <span class="contact-value">Удалённо</span>
               <span class="contact-note">Работаю с клиентами из любой страны и часового пояса</span>
+            </div>
+          </div>
+          <div class="contact-card">
+            <div class="contact-label">Правки</div>
+            <div>
+              <span class="contact-value">Включены</span>
+              <span class="contact-note">Довожу работу до результата, который вас устраивает</span>
             </div>
           </div>
         </div>
@@ -99,9 +137,6 @@
               <h3>Старт работы</h3>
               <p>После согласования сразу берусь за задачу и показываю прогресс.</p>
             </div>
-          </div>
-          <div style="margin-top:28px;">
-            <a class="btn btn-primary" href="https://t.me/manager_qx" target="_blank" rel="noopener">Написать в Telegram</a>
           </div>
         </div>
       </div>
