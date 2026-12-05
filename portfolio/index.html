@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <div class="progress" id="progress"></div>
   <div class="topbar">
     <div class="container topbar-inner">
       <span>Свободен для новых проектов</span>
@@ -31,6 +32,7 @@
         <a href="portfolio.html">Портфолио</a>
         <a href="contacts.html">Контакты</a>
       </nav>
+      <button class="theme-toggle" id="themeToggle" aria-label="Переключить тему" title="Светлая / тёмная тема">☾</button>
     </div>
   </header>
 
@@ -40,6 +42,7 @@
         <div>
           <span class="kicker">Веб-разработка · ИИ · Дизайн</span>
           <h1>Цифровые решения для бизнеса и частных задач</h1>
+          <p class="hero-type">Я создаю <span class="type-word" id="typeText">Telegram-боты</span><span class="caret"></span></p>
           <p class="hero-sub">Меня зовут Муслим. Я специализируюсь на практическом применении искусственного интеллекта: разрабатываю Telegram-ботов, сайты, оформляю бренды и монтирую видео. Полный цикл — от постановки задачи до готового результата.</p>
           <div class="hero-actions">
             <a class="btn btn-accent" href="https://t.me/manager_qx" target="_blank" rel="noopener">Обсудить проект</a>
@@ -47,11 +50,11 @@
           </div>
           <div class="hero-facts">
             <div class="fact">
-              <div class="fact-num">6</div>
+              <div class="fact-num" data-count="6">6</div>
               <div class="fact-label">направлений работ</div>
             </div>
             <div class="fact">
-              <div class="fact-num">100%</div>
+              <div class="fact-num" data-count="100" data-suffix="%">100%</div>
               <div class="fact-label">онлайн — работаю удалённо</div>
             </div>
             <div class="fact">
@@ -73,6 +76,23 @@
         </aside>
       </div>
     </section>
+
+    <div class="marquee">
+      <div class="marquee-track">
+        <span>Telegram-боты <i>·</i></span>
+        <span>Сайты и лендинги <i>·</i></span>
+        <span>Логотипы <i>·</i></span>
+        <span>Монтаж видео <i>·</i></span>
+        <span>ИИ-автоматизация <i>·</i></span>
+        <span>Дизайн <i>·</i></span>
+        <span>Telegram-боты <i>·</i></span>
+        <span>Сайты и лендинги <i>·</i></span>
+        <span>Логотипы <i>·</i></span>
+        <span>Монтаж видео <i>·</i></span>
+        <span>ИИ-автоматизация <i>·</i></span>
+        <span>Дизайн <i>·</i></span>
+      </div>
+    </div>
 
     <section class="section section-alt">
       <div class="container">
