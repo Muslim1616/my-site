@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0e14">
+<title>EMBERFALL — 2D выживание</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<!-- ==================== ИНТРО ==================== -->
+<div id="intro" class="screen">
+  <div class="ember-field" id="emberField"></div>
+  <div class="intro-vignette"></div>
+  <div class="intro-center">
+    <div class="intro-sigil">
+      <div class="sigil-ring"></div>
+      <div class="sigil-flame"></div>
+    </div>
+    <h1 class="intro-title"><span>EMBER</span><span class="accent">FALL</span></h1>
+    <p class="intro-sub">Угасающий костёр. Бесконечная ночь.</p>
+    <p class="intro-hint">Коснитесь экрана, чтобы продолжить</p>
+  </div>
+</div>
+
+<!-- ==================== МЕНЮ ==================== -->
+<div id="menu" class="screen hidden">
+  <div class="ember-field" id="menuEmbers"></div>
+  <div class="menu-glow"></div>
+  <div class="menu-center">
+    <h1 class="menu-title"><span>EMBER</span><span class="accent">FALL</span></h1>
+    <p class="menu-tag">2D выживание · день и ночь · крафт</p>
+    <nav class="menu-buttons">
+      <button class="btn btn-primary" id="btnPlay">ИГРАТЬ</button>
+      <button class="btn" id="btnHow">КАК ИГРАТЬ</button>
+      <button class="btn" id="btnSound">ЗВУК: ВКЛ</button>
+    </nav>
+    <p class="menu-best" id="menuBest"></p>
+  </div>
+</div>
+
+<!-- ==================== ИНСТРУКЦИЯ ==================== -->
+<div id="how" class="screen hidden">
+  <div class="panel">
+    <h2>Как играть</h2>
+    <ul class="how-list">
+      <li>🕹️ <b>Джойстик</b> — появляйте касанием в левой части экрана и ведите пальцем.</li>
+      <li>⚔️ <b>Большая кнопка</b> — удар топором: рубит деревья, камни, кусты и зомби.</li>
+      <li>🍗 <b>Ягода</b> — утоляет голод. Пьют воду у водоёма — той же кнопкой рядом с ним.</li>
+      <li>🔥 <b>Крафт</b> — костёр (свет и защита ночью) и стена (барьер от зомби).</li>
+      <li>🌙 <b>Ночью</b> выходят зомби. Держитесь костра и заряжайте его дровами.</li>
+      <li>❤️ Смерть от зомби, голода или жажды. Счёт — пережитые дни и убийства.</li>
+    </ul>
+    <button class="btn btn-primary" id="btnHowBack">НАЗАД</button>
+  </div>
+</div>
+
+<!-- ==================== ИГРА ==================== -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="stats">
+      <div class="bar"><div class="bar-label">❤️</div><div class="bar-track"><div class="bar-fill hp" id="barHp"></div></div></div>
+      <div class="bar"><div class="bar-label">🍗</div><div class="bar-track"><div class="bar-fill hunger" id="barHunger"></div></div></div>
+      <div class="bar"><div class="bar-label">💧</div><div class="bar-track"><div class="bar-fill thirst" id="barThirst"></div></div></div>
+    </div>
+    <div class="hud-right">
+      <div class="day-pill" id="dayPill">☀️ День 1</div>
+      <div class="res-pill">🪵 <span id="resWood">0</span></div>
+      <div class="res-pill">🪨 <span id="resStone">0</span></div>
+      <div class="res-pill">🍒 <span id="resBerry">0</span></div>
+    </div>
+  </div>
+  <div class="hud-bottom">
+    <div id="joystickZone"></div>
+    <div class="action-side">
+      <button class="action-btn small" id="btnEat">🍒<span class="key-hint" id="eatCount">0</span></button>
+      <button class="action-btn small" id="btnCraft">🔨</button>
+      <button class="action-btn big" id="btnAction">⚔️</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+
+  <div id="craftPanel" class="overlay hidden">
+    <div class="panel">
+      <h2>Крафт</h2>
+      <div class="craft-item" data-craft="fire">
+        <div class="craft-icon">🔥</div>
+        <div class="craft-info">
+          <b>Костёр</b>
+          <small>🪵 5 · 🪨 3 — свет, защита и лечение ночью</small>
+        </div>
+        <button class="btn small-craft" data-build="fire">СОЗДАТЬ</button>
+      </div>
+      <div class="craft-item" data-craft="wall">
+        <div class="craft-icon">🧱</div>
+        <div class="craft-info">
+          <b>Стена</b>
+          <small>🪵 4 — физический барьер от зомби</small>
+        </div>
+        <button class="btn small-craft" data-build="wall">СОЗДАТЬ</button>
+      </div>
+      <button class="btn" id="btnCraftClose">ЗАКРЫТЬ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== КОНЕЦ ИГРЫ ==================== -->
+<div id="gameover" class="screen hidden">
+  <div class="menu-glow red"></div>
+  <div class="menu-center">
+    <h1 class="menu-title dead"><span>ВЫ</span> <span class="accent">ПОГИБЛИ</span></h1>
+    <div class="go-stats">
+      <div class="go-stat"><span class="go-num" id="goDays">1</span><span class="go-label">дней</span></div>
+      <div class="go-stat"><span class="go-num" id="goKills">0</span><span class="go-label">убийств</span></div>
+      <div class="go-stat"><span class="go-num" id="goScore">0</span><span class="go-label">счёт</span></div>
+    </div>
+    <p class="menu-best" id="goBest"></p>
+    <nav class="menu-buttons">
+      <button class="btn btn-primary" id="btnRetry">СНОВА</button>
+      <button class="btn" id="btnToMenu">В МЕНЮ</button>
+    </nav>
+  </div>
+</div>
+
+<script src="js/game.js"></script>
+</body>
+</html>
