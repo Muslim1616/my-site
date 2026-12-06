@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b0e14">
-<title>EMBERFALL — 2D выживание</title>
+<title>EMBERFALL 2 — 2D выживание</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -35,29 +35,83 @@
   <div class="menu-glow"></div>
   <div class="menu-center">
     <h1 class="menu-title"><span>EMBER</span><span class="accent">FALL</span></h1>
-    <p class="menu-tag">2D выживание · день и ночь · крафт</p>
+    <p class="menu-tag">2D выживание · биомы · крафт · боссы</p>
     <nav class="menu-buttons">
-      <button class="btn btn-primary" id="btnPlay">ИГРАТЬ</button>
+      <button class="btn btn-primary" id="btnPlay">НОВАЯ ИГРА</button>
+      <button class="btn" id="btnContinue">ПРОДОЛЖИТЬ</button>
       <button class="btn" id="btnHow">КАК ИГРАТЬ</button>
-      <button class="btn" id="btnSound">ЗВУК: ВКЛ</button>
+      <button class="btn" id="btnAch">ДОСТИЖЕНИЯ</button>
+      <button class="btn" id="btnSettings">НАСТРОЙКИ</button>
+      <button class="btn" id="btnCredits">ОБ ИГРЕ</button>
     </nav>
     <p class="menu-best" id="menuBest"></p>
   </div>
 </div>
 
-<!-- ==================== ИНСТРУКЦИЯ ==================== -->
+<!-- ==================== КАК ИГРАТЬ ==================== -->
 <div id="how" class="screen hidden">
   <div class="panel">
     <h2>Как играть</h2>
     <ul class="how-list">
-      <li>🕹️ <b>Джойстик</b> — появляйте касанием в левой части экрана и ведите пальцем.</li>
-      <li>⚔️ <b>Большая кнопка</b> — удар топором: рубит деревья, камни, кусты и зомби.</li>
-      <li>🍗 <b>Ягода</b> — утоляет голод. Пьют воду у водоёма — той же кнопкой рядом с ним.</li>
-      <li>🔥 <b>Крафт</b> — костёр (свет и защита ночью) и стена (барьер от зомби).</li>
-      <li>🌙 <b>Ночью</b> выходят зомби. Держитесь костра и заряжайте его дровами.</li>
-      <li>❤️ Смерть от зомби, голода или жажды. Счёт — пережитые дни и убийства.</li>
+      <li>🕹️ <b>Джойстик</b> — касание в левой части экрана, ведите пальцем. На ПК — WASD.</li>
+      <li>⚔️ <b>Большая кнопка</b> — действует выбранным предметом: рубит, копает, пьёт у воды, заправляет костёр.</li>
+      <li>🪓 <b>Топор</b> рубит деревья, ⛏️ <b>кирка</b> добывает камень и руду. Инструменты — в инвентаре.</li>
+      <li>🎒 <b>Инвентарь</b> (кнопка 🎒) — 20 ячеек. Тап по предмету: использовать, надеть, закрепить на панели.</li>
+      <li>🔨 <b>Крафт</b> — рецепты зависят от станции: руки, верстак 🛠️, костёр 🔥, горн 🏭.</li>
+      <li>🧟 <b>Ночью</b> выходят ходоки, бегуны, громилы и плевуны. Каждая 5-я ночь — Жнец 👑.</li>
+      <li>🔥 <b>Костёр</b> отгоняет тьму, лечит и готовит еду. Заправляйте дровами (⚔️ рядом с огнём).</li>
+      <li>📜 <b>Квесты</b> ведут от первых шагов до победы над Жнецом. Награды — предметы и опыт.</li>
+      <li>❄️ <b>Биомы</b>: лес, луга, болото (грибы, руда), снега (много руды, но холод и волки).</li>
+      <li>💾 Игра сохраняется автоматически каждые 30 секунд и в паузе.</li>
     </ul>
     <button class="btn btn-primary" id="btnHowBack">НАЗАД</button>
+  </div>
+</div>
+
+<!-- ==================== ДОСТИЖЕНИЯ ==================== -->
+<div id="ach" class="screen hidden">
+  <div class="panel">
+    <h2>Достижения</h2>
+    <div id="achList"></div>
+    <button class="btn btn-primary" id="btnAchBack">НАЗАД</button>
+  </div>
+</div>
+
+<!-- ==================== НАСТРОЙКИ ==================== -->
+<div id="settings" class="screen hidden">
+  <div class="panel">
+    <h2>Настройки</h2>
+    <div class="set-row">
+      <button class="btn set-btn" id="setSound">ЗВУК: ВКЛ</button>
+      <button class="btn set-btn" id="setShake">ТРЯСКА: ВКЛ</button>
+    </div>
+    <p class="set-label">Сложность</p>
+    <div class="set-row">
+      <button class="btn set-btn" id="setDiffEasy">ЛЁГКАЯ</button>
+      <button class="btn set-btn" id="setDiffNormal">ОБЫЧНАЯ</button>
+      <button class="btn set-btn" id="setDiffHard">ХАРДКОР</button>
+    </div>
+    <p class="set-note">Сложность влияет на урон врагов, их количество и скорость голода.</p>
+    <button class="btn btn-primary" id="btnSettingsBack">НАЗАД</button>
+  </div>
+</div>
+
+<!-- ==================== ОБ ИГРЕ ==================== -->
+<div id="credits" class="screen hidden">
+  <div class="panel">
+    <h2>EMBERFALL 2</h2>
+    <p class="credits-text">
+      2D-выживание на HTML5 Canvas без движка и зависимостей.<br><br>
+      🌍 Мир 4000×4000 с 4 биомами<br>
+      🧟 5 видов врагов и босс — Ночной Жнец<br>
+      🔨 22 рецепта и 6 типов построек<br>
+      📜 12 квестов и 21 достижение<br>
+      📦 16 сундуков, 10 записок и 4 алтаря на карте
+      💾 Автосохранение, миникарта, погода<br>
+      🎵 Процедурная музыка на WebAudio<br><br>
+      Создано в Vibe Code × Mistral AI
+    </p>
+    <button class="btn btn-primary" id="btnCreditsBack">НАЗАД</button>
   </div>
 </div>
 
@@ -68,45 +122,83 @@
       <div class="bar"><div class="bar-label">❤️</div><div class="bar-track"><div class="bar-fill hp" id="barHp"></div></div></div>
       <div class="bar"><div class="bar-label">🍗</div><div class="bar-track"><div class="bar-fill hunger" id="barHunger"></div></div></div>
       <div class="bar"><div class="bar-label">💧</div><div class="bar-track"><div class="bar-fill thirst" id="barThirst"></div></div></div>
+      <div class="bar xp"><div class="bar-label" id="lvlNum">1</div><div class="bar-track xp"><div class="bar-fill xp" id="barXp"></div></div></div>
     </div>
     <div class="hud-right">
+      <canvas id="minimap" width="110" height="110"></canvas>
       <div class="day-pill" id="dayPill">☀️ День 1</div>
+      <div class="biome-pill" id="biomePill">Глухой Лес</div>
       <div class="res-pill">🪵 <span id="resWood">0</span></div>
       <div class="res-pill">🪨 <span id="resStone">0</span></div>
+      <div class="res-pill">🌾 <span id="resFiber">0</span></div>
       <div class="res-pill">🍒 <span id="resBerry">0</span></div>
     </div>
   </div>
+
+  <div class="quest-tracker" id="questTracker">📜</div>
+  <div id="toast"></div>
+
   <div class="hud-bottom">
     <div id="joystickZone"></div>
     <div class="action-side">
-      <button class="action-btn small" id="btnEat">🍒<span class="key-hint" id="eatCount">0</span></button>
-      <button class="action-btn small" id="btnCraft">🔨</button>
-      <button class="action-btn big" id="btnAction">⚔️</button>
+      <div id="hotbar"></div>
+      <div class="action-row">
+        <button class="action-btn small" id="btnInv">🎒</button>
+        <button class="action-btn small" id="btnCraft">🔨</button>
+        <button class="action-btn big" id="btnAction">⚔️</button>
+        <button class="action-btn small" id="btnPause">⏸️</button>
+      </div>
     </div>
   </div>
-  <div id="toast"></div>
 
+  <!-- ==================== ИНВЕНТАРЬ ==================== -->
+  <div id="invPanel" class="overlay hidden">
+    <div class="panel">
+      <h2>Инвентарь</h2>
+      <div id="invGrid"></div>
+      <div id="invDetail"></div>
+      <button class="btn" id="btnInvClose">ЗАКРЫТЬ</button>
+    </div>
+  </div>
+
+  <!-- ==================== КРАФТ ==================== -->
   <div id="craftPanel" class="overlay hidden">
     <div class="panel">
-      <h2>Крафт</h2>
-      <div class="craft-item" data-craft="fire">
-        <div class="craft-icon">🔥</div>
-        <div class="craft-info">
-          <b>Костёр</b>
-          <small>🪵 5 · 🪨 3 — свет, защита и лечение ночью</small>
-        </div>
-        <button class="btn small-craft" data-build="fire">СОЗДАТЬ</button>
-      </div>
-      <div class="craft-item" data-craft="wall">
-        <div class="craft-icon">🧱</div>
-        <div class="craft-info">
-          <b>Стена</b>
-          <small>🪵 4 — физический барьер от зомби</small>
-        </div>
-        <button class="btn small-craft" data-build="wall">СОЗДАТЬ</button>
-      </div>
+      <h2 id="craftTitle">Крафт</h2>
+      <div id="craftList"></div>
       <button class="btn" id="btnCraftClose">ЗАКРЫТЬ</button>
     </div>
+  </div>
+
+  <!-- ==================== ПАУЗА ==================== -->
+  <div id="pauseMenu" class="overlay hidden">
+    <div class="panel">
+      <h2>Пауза</h2>
+      <nav class="menu-buttons">
+        <button class="btn btn-primary" id="btnResume">ПРОДОЛЖИТЬ</button>
+        <button class="btn" id="btnSaveNow">СОХРАНИТЬ</button>
+        <button class="btn" id="btnPauseExit">В МЕНЮ</button>
+      </nav>
+      <div id="statsBox"></div>
+    </div>
+  </div>
+
+  <!-- ==================== АЛТАРЬ ==================== -->
+  <div id="shrinePanel" class="overlay hidden">
+    <div class="panel">
+      <h2>Кровавый алтарь</h2>
+      <div id="shrineList"></div>
+      <button class="btn" id="btnShrineClose">ЗАКРЫТЬ</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== ЛОР ==================== -->
+<div id="lore" class="screen hidden">
+  <div class="panel">
+    <h2 id="loreTitle"></h2>
+    <p class="lore-text" id="loreText"></p>
+    <button class="btn btn-primary" id="btnLoreClose">ЗАКРЫТЬ</button>
   </div>
 </div>
 
@@ -128,6 +220,23 @@
   </div>
 </div>
 
-<script src="js/game.js"></script>
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/data.js"></script>
+<script src="js/save.js"></script>
+<script src="js/input.js"></script>
+<script src="js/world.js"></script>
+<script src="js/player.js"></script>
+<script src="js/mobs.js"></script>
+<script src="js/animals.js"></script>
+<script src="js/building.js"></script>
+<script src="js/exploration.js"></script>
+<script src="js/particles.js"></script>
+<script src="js/systems.js"></script>
+<script src="js/render.js"></script>
+<script src="js/minimap.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>
